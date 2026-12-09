@@ -53,9 +53,24 @@ main{overflow:auto;padding:18px clamp(12px,3vw,32px) 60px}
 .item span{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
 .item p{margin:2px 0 0;font-size:13px;color:var(--sub);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .empty{color:var(--sub);font-size:14px;padding:24px 8px;text-align:center}
+.ltools{display:flex;gap:8px;margin-bottom:6px}.ltools input{flex:1}
+.selbar{position:sticky;top:-12px;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;background:var(--card);border:1px solid var(--acc);border-radius:12px;padding:8px 10px;margin:4px 0 8px}
+.selbar .chk{margin:0;font-weight:700}.selbar span{font-size:14px;color:var(--sub);margin-right:auto}
+.selbar .del{background:var(--rec);border-color:var(--rec);color:#fff;font-weight:700}
+.selbar .del:disabled{background:var(--card);color:var(--sub);border-color:var(--line)}
+.dgroup label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.dgroup input,.item .ck{width:18px;height:18px;accent-color:var(--acc);flex:none}
+.sel .item{display:grid;grid-template-columns:22px minmax(0,1fr);column-gap:10px;align-items:start}
+.sel .item .ck{margin-top:3px;pointer-events:none}
+.sel .item.on{border-color:transparent;background:var(--card)}
+.sel .item.picked{border-color:var(--acc);background:var(--acc2)}
 </style>
 <aside id="side">
- <input id="q" type="search" placeholder="제목·내용·메모 검색" aria-label="검색">
+ <div class="ltools"><input id="q" type="search" placeholder="제목·내용·메모 검색" aria-label="검색"><button id="bSel">선택</button></div>
+ <div id="selBar" class="selbar" hidden>
+  <label class="chk"><input type="checkbox" id="selAll">전체</label><span id="selCnt">0개 선택</span>
+  <button id="bSelDel" class="del" disabled>삭제</button><button id="bSelCancel">취소</button>
+ </div>
  <div id="list"></div>
 </aside>
 
@@ -401,15 +416,37 @@ function renderLive(){
 }
 
 /* ---------- list ---------- */
+let selMode=false,lastIds=[];const sel=new Set();
 function renderList(){
  const q=$('q').value.trim().toLowerCase();
  const arr=notes.filter(n=>!q||(n.title+' '+(n.memo||'')+' '+n.segments.map(s=>s.text+' '+(s.tr||'')).join(' ')).toLowerCase().includes(q)).sort((a,b)=>b.created-a.created);
+ lastIds=arr.map(n=>n.id);$('list').classList.toggle('sel',selMode);updSel();
  if(!arr.length){$('list').innerHTML=`<p class="empty">${q?'검색 결과가 없습니다.':'아직 녹음이 없습니다.<br>[새 녹음]으로 시작해 보세요.'}</p>`;return}
  const g={};arr.forEach(n=>(g[dkey(n.created)]??=[]).push(n));
- $('list').innerHTML=Object.keys(g).sort().reverse().map(k=>`<div class="dgroup"><span>${dlabel(k)}</span><span>${g[k].length}개</span></div>`+g[k].map(n=>`<button class="item${n.id===curId?' on':''}" data-id="${esc(n.id)}"><b>${esc(n.title)}</b><span>${hm(n.created)} · ${fmtS(n.duration)}${n.bookmarks?.length?' · 북마크 '+n.bookmarks.length:''}${n.audio?'':' · 텍스트만'}</span><p>${esc(n.segments.slice(0,2).map(s=>s.text).join(' '))}</p></button>`).join('')).join('');
+ $('list').innerHTML=Object.keys(g).sort().reverse().map(k=>{const all=g[k].every(n=>sel.has(n.id));
+  return `<div class="dgroup">${selMode?`<label><input type="checkbox" data-day="${k}"${all?' checked':''}>${dlabel(k)}</label>`:`<span>${dlabel(k)}</span>`}<span>${g[k].length}개</span></div>`+g[k].map(n=>{const pk=sel.has(n.id);
+  return `<button class="item${n.id===curId?' on':''}${selMode&&pk?' picked':''}" data-id="${esc(n.id)}" data-day="${k}"${selMode?` aria-pressed="${pk}"`:''}>${selMode?`<input type="checkbox" class="ck" tabindex="-1"${pk?' checked':''}>`:''}<div><b>${esc(n.title)}</b><span>${hm(n.created)} · ${fmtS(n.duration)}${n.bookmarks?.length?' · 북마크 '+n.bookmarks.length:''}${n.audio?'':' · 텍스트만'}</span><p>${esc(n.segments.slice(0,2).map(s=>s.text).join(' '))}</p></div></button>`}).join('')}).join('');
 }
+function updSel(){for(const id of [...sel])if(!notes.some(n=>n.id===id))sel.delete(id);
+ $('selBar').hidden=!selMode;$('bSel').textContent=selMode?'완료':'선택';
+ $('selCnt').textContent=sel.size+'개 선택';$('bSelDel').disabled=!sel.size;$('bSelDel').textContent=sel.size?`삭제 (${sel.size})`:'삭제';
+ const vis=lastIds.filter(id=>sel.has(id)).length;$('selAll').checked=lastIds.length>0&&vis===lastIds.length;$('selAll').indeterminate=vis>0&&vis<lastIds.length}
+function setSelMode(on){if(on&&state!=='idle'){toast('녹음 중에는 선택할 수 없습니다');return}selMode=on;sel.clear();renderList()}
+$('bSel').onclick=()=>setSelMode(!selMode);
+$('bSelCancel').onclick=()=>setSelMode(false);
+$('selAll').onchange=()=>{if($('selAll').checked)lastIds.forEach(id=>sel.add(id));else lastIds.forEach(id=>sel.delete(id));renderList()};
+$('bSelDel').onclick=async()=>{const ids=[...sel];if(!ids.length)return;
+ if(!confirm(`선택한 ${ids.length}개 기록을 삭제할까요?\n(이미 저장한 docx·md·녹음 파일은 지워지지 않습니다)`))return;
+ $('bSelDel').disabled=true;let fail=0;
+ for(const id of ids){try{await DB.del(id)}catch{fail++}}
+ notes=notes.filter(n=>!ids.includes(n.id));
+ if(ids.includes(curId)){const L=document.body.classList.contains('show-list');showRec();if(L)document.body.classList.add('show-list')}
+ selMode=false;sel.clear();renderList();toast(fail?`${ids.length-fail}개 삭제, ${fail}개 실패`:`${ids.length}개 삭제했습니다`)};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&selMode)setSelMode(false)});
 $('q').oninput=renderList;
-$('list').onclick=e=>{const b=e.target.closest('.item');if(!b)return;if(state!=='idle'){toast('녹음 중에는 다른 기록을 열 수 없습니다');return}openNote(b.dataset.id)};
+$('list').addEventListener('change',e=>{const d=e.target.dataset?.day;if(!d||!e.target.matches('.dgroup input'))return;notes.filter(n=>dkey(n.created)===d&&lastIds.includes(n.id)).forEach(n=>e.target.checked?sel.add(n.id):sel.delete(n.id));renderList()});
+$('list').onclick=e=>{if(e.target.closest('.dgroup'))return;const b=e.target.closest('.item');if(!b)return;
+ if(selMode){const id=b.dataset.id;sel.has(id)?sel.delete(id):sel.add(id);renderList();return}if(state!=='idle'){toast('녹음 중에는 다른 기록을 열 수 없습니다');return}openNote(b.dataset.id)};
 
 /* ---------- views ---------- */
 function showRec(){curId=null;$('recView').hidden=false;$('noteView').hidden=true;document.body.classList.remove('show-list');try{$('player').pause()}catch{}renderList()}
