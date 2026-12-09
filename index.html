@@ -221,9 +221,17 @@ const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.par
 let toastT;function toast(m,ms=2600){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),ms)}
 
 /* ---------- IndexedDB ---------- */
-const DB=(()=>{let p;const open=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('recnote',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('notes',{keyPath:'id'});d.createObjectStore('kv')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
- const tx=async(st,mode,fn)=>{const d=await open();return new Promise((res,rej)=>{const t=d.transaction(st,mode);const r=fn(t.objectStore(st));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)})};
- return{all:()=>tx('notes','readonly',s=>s.getAll()),put:n=>tx('notes','readwrite',s=>s.put(n)),del:id=>tx('notes','readwrite',s=>s.delete(id)),get:k=>tx('kv','readonly',s=>s.get(k)),set:(k,v)=>tx('kv','readwrite',s=>s.put(v,k)),rm:k=>tx('kv','readwrite',s=>s.delete(k))}})();
+const DB=(()=>{let p;const open=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('recnote',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('notes'))d.createObjectStore('notes',{keyPath:'id'});if(!d.objectStoreNames.contains('kv'))d.createObjectStore('kv');if(!d.objectStoreNames.contains('audio'))d.createObjectStore('audio',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+ const tx=async(st,mode,fn)=>{const d=await open();return new Promise((res,rej)=>{const t=d.transaction(st,mode);const r=fn(t.objectStore(st));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})};
+ const strip=n=>{const o={...n};delete o.audio;return o};
+ return{
+  all:async()=>{const ns=await tx('notes','readonly',s=>s.getAll())||[];let au=[];try{au=await tx('audio','readonly',s=>s.getAll())||[]}catch{}const m={};au.forEach(a=>m[a.id]=a);
+   for(const n of ns){if(m[n.id])n.audio=new Blob([m[n.id].buf],{type:m[n.id].type||n.mime});else if(n.audio instanceof Blob){const b=n.audio;n.audio.arrayBuffer().then(buf=>tx('audio','readwrite',s=>s.put({id:n.id,buf,type:b.type}))).catch(()=>{})}}return ns},
+  put:n=>tx('notes','readwrite',s=>s.put(strip(n))),
+  putAudio:async(id,blob)=>{const buf=await blob.arrayBuffer();return tx('audio','readwrite',s=>s.put({id,buf,type:blob.type}))},
+  del:async id=>{await tx('notes','readwrite',s=>s.delete(id));try{await tx('audio','readwrite',s=>s.delete(id))}catch{}},
+  get:k=>tx('kv','readonly',s=>s.get(k)),set:(k,v)=>tx('kv','readwrite',s=>s.put(v,k)),rm:k=>tx('kv','readwrite',s=>s.delete(k))}})();
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 
 /* ---------- state ---------- */
 let notes=[],curId=null,state='idle',stream,mrec,chunks=[],mime='',actx,anl,raf,recog,cur,acc=0,segStart=0,tick,wake,interimStart=null,pendingTr=[],dirHandle=null,msrc=null,pcm=null;
@@ -278,8 +286,9 @@ async function startRec(){
  if(!navigator.mediaDevices?.getUserMedia){toast('마이크를 사용할 수 없습니다');return}
  const c={echoCancellation:true,noiseSuppression:true,autoGainControl:true};
  const mid=$('mic').value;if(mid)c.deviceId={exact:mid};
+ try{actx=new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch{actx=null}
  try{stream=await navigator.mediaDevices.getUserMedia({audio:c})}
- catch(e){try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e2){toast('마이크 권한이 필요합니다. 주소창의 마이크 아이콘에서 허용해 주세요.',5000);return}}
+ catch(e){try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e2){try{actx&&actx.close()}catch{}actx=null;toast('마이크 권한이 필요합니다. 주소창의 마이크 아이콘에서 허용해 주세요.',5000);return}}
  loadMics();
  meterStart();
  let af=$('afmt').value;pcm=null;mrec=null;
@@ -306,13 +315,20 @@ function pauseRec(){
  setBtns();
 }
 function mark(){if(state==='idle')return;const t=elapsed();cur.bookmarks.push(t);renderLive();draft();toast('북마크 '+fmtS(t))}
+let step='';
 async function stopRec(){
  if(state!=='rec'&&state!=='paused')return;
+ try{await stopInner()}catch(e){console.error(e);
+  state='idle';setBtns();$('status').classList.remove('on');$('status').textContent='대기 중';
+  const m='녹음 종료 중 오류 ['+step+'] '+(e&&(e.name||'')+' '+(e.message||e));warn(m);toast(m,8000)}
+}
+async function stopInner(){
+ step='준비';
  const useDir=dirHandle?await ensurePerm(dirHandle):false;
  const dur=elapsed();state='stopping';setBtns();
  try{recog&&recog.stop()}catch{}
  clearInterval(tick);cancelAnimationFrame(raf);
- let ablob;
+ step='녹음 파일 만들기';let ablob;
  if(pcm){try{pcm.proc.disconnect()}catch{}
   if(pcm.kind==='mp3'){const e=pcm.enc.flush();if(e.length)pcm.parts.push(e.slice());ablob=new Blob(pcm.parts,{type:'audio/mpeg'})}
   else ablob=wavBlob(pcm.parts,16000);
@@ -324,23 +340,27 @@ async function stopRec(){
  const it=$('interim').textContent.trim();if(it)cur.segments.push({t:interimStart??dur,text:it,tr:'',star:false});$('interim').textContent='';
  cur.duration=dur;cur.mime=ablob.type;cur.audio=ablob;
  cur.title=$('title0').value.trim()||defTitle(cur.created);
- $('status').textContent='번역 마무리 중…';
+ step='번역';$('status').textContent='번역 마무리 중…';
  await Promise.race([Promise.all(pendingTr),sleep(15000)]);
  if(cur.target!=='none'){const miss=cur.segments.filter(s=>!s.tr);for(let i=0;i<miss.length;i++){$('status').textContent=`번역 중 ${i+1}/${miss.length}`;miss[i].tr=await translate(miss[i].text,cur.lang,cur.target)}}
  const n=cur;cur=null;
- try{await DB.put(n)}catch(e){toast('브라우저 저장공간에 저장하지 못했습니다')}
+ step='기기에 보관';try{if(n.audio&&n.audio.size)await DB.putAudio(n.id,n.audio)}catch(e){warn('녹음 파일을 기기 목록에 보관하지 못했습니다('+(e&&e.name)+'). 아래 [녹음 파일] 버튼으로 바로 저장하세요.')}
+ try{await DB.put(n)}catch(e){warn('기록을 기기 목록에 보관하지 못했습니다('+(e&&e.name)+').')}
  notes.unshift(n);LS.del('draft');
  state='idle';setBtns();$('recPill').hidden=true;$('title0').value='';
  $('status').textContent='대기 중 · 녹음 시간 제한 없음';$('status').classList.remove('on');$('bPause').textContent='일시정지';
  $('liveList').innerHTML='<p class="empty">녹음을 시작하면 말한 내용이 여기에 문장 단위로 기록됩니다.</p>';$('timer').textContent='00:00:00';
- renderList();openNote(n.id);
+ step='화면 표시';renderList();openNote(n.id);
+ if(n.audio&&!n.audio.size)warn('녹음된 소리가 비어 있습니다. 저장 설정에서 녹음 형식을 MP4로 바꿔 다시 시도해 보세요.');
+ step='파일 저장';
+ if(isIOS){toast('아이폰은 위의 [전체 저장] 버튼을 눌러 파일 앱에 저장하세요',6000);return}
  const where=await exportNote(n,{audio:$('oAudio').checked,md:$('oMd').checked,docx:$('oDocx').checked},useDir);
  if(where)toast('저장 완료 → '+where,4000);
 }
 function defTitle(ms){const d=new Date(ms);const h=d.getHours();return `${dkey(ms)} ${h<12?'오전':'오후'} ${h%12||12}:${p2(d.getMinutes())} 녹음`}
 function updTimer(){const t=fmt(elapsed());$('timer').textContent=t;$('recPill').textContent='● REC '+t}
 function setBtns(){const idle=state==='idle';$('bStart').disabled=!idle;$('bPause').disabled=idle||state==='stopping';$('bMark').disabled=idle||state==='stopping';$('bStop').disabled=idle||state==='stopping';['mic','lang','tgt'].forEach(k=>$(k).disabled=!idle);$('recPill').hidden=idle}
-function meterStart(){msrc=null;try{actx=new (window.AudioContext||window.webkitAudioContext)();actx.resume&&actx.resume();const src=actx.createMediaStreamSource(stream);msrc=src;anl=actx.createAnalyser();anl.fftSize=1024;src.connect(anl);const buf=new Uint8Array(anl.fftSize);
+function meterStart(){msrc=null;try{if(!actx||actx.state==='closed')actx=new (window.AudioContext||window.webkitAudioContext)();actx.resume&&actx.resume();const src=actx.createMediaStreamSource(stream);msrc=src;anl=actx.createAnalyser();anl.fftSize=1024;src.connect(anl);const buf=new Uint8Array(anl.fftSize);
  const loop=()=>{anl.getByteTimeDomainData(buf);let s=0;for(const v of buf){const x=(v-128)/128;s+=x*x}const rms=Math.sqrt(s/buf.length);$('lvl').style.width=(state==='rec'?Math.min(100,rms*400):0)+'%';raf=requestAnimationFrame(loop)};loop()}catch(e){}}
 function f2i(f){const o=new Int16Array(f.length);for(let i=0;i<f.length;i++){const v=Math.max(-1,Math.min(1,f[i]));o[i]=v<0?v*0x8000:v*0x7FFF}return o}
 function pcmStart(kind){
@@ -496,6 +516,12 @@ const audioExt=m=>/mpeg|mp3/.test(m)?'mp3':/wav/.test(m)?'wav':/mp4|aac|m4a/.tes
 function base(n){const d=new Date(n.created);return `${dkey(n.created)}_${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}_${(n.title||'녹음').replace(/[\\/:*?"<>|#&'%]+/g,' ').replace(/\s+/g,' ').trim().slice(0,60)}`}
 async function exportNote(n,w,useDir){
  const day=dkey(n.created),b=base(n);let where='';
+ if(isIOS&&navigator.canShare){const fs=[];
+  if(w.audio&&n.audio)fs.push(new File([n.audio],`${b}.${audioExt(n.mime||'')}`,{type:n.audio.type||'audio/mp4'}));
+  if(w.md)fs.push(new File([toMd(n)],`${b}.md`,{type:'text/markdown'}));
+  if(w.docx)fs.push(new File([toDocx(n)],`${b}.docx`,{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}));
+  try{if(fs.length&&navigator.canShare({files:fs})){await navigator.share({files:fs});return '파일 앱(공유 시트에서 선택한 위치)'}}catch(e){if(e.name==='AbortError')return ''}
+ }
  try{
   if(w.audio&&n.audio)where=await saveFile(`${b}.${audioExt(n.mime||'')}`,n.audio,day,useDir);
   if(w.md)where=await saveFile(`${b}.md`,new Blob([toMd(n)],{type:'text/markdown;charset=utf-8'}),day,useDir);
