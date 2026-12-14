@@ -6,7 +6,8 @@
 <title>녹음노트</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1f6f5c">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=3">
+<link rel="icon" type="image/png" href="favicon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="녹음노트">
 <style>
@@ -22,7 +23,8 @@ button:disabled{opacity:.4;cursor:not-allowed}
 button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 select,input[type=text],input[type=search],textarea{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 10px;min-height:40px;width:100%;font-size:16px}
 .top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line)}
-.brand{font-weight:800;font-size:18px;letter-spacing:-.02em;margin-right:auto}
+.top button,.top .pill{white-space:nowrap;flex:none}
+.brand{font-weight:800;font-size:18px;letter-spacing:-.02em;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 auto}
 .brand small{font-weight:500;color:var(--sub);font-size:12px;margin-left:6px}
 .primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
 .pill{background:var(--rec);color:#fff;border-radius:99px;padding:4px 12px;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer;animation:blink 1.4s infinite}
@@ -38,6 +40,7 @@ main{overflow:auto;padding:18px clamp(12px,3vw,32px) 60px}
  body.show-list main{display:none}
  .only-m{display:inline-flex}
 }
+@media (max-width:480px){.top{gap:6px;padding:8px 10px}.top button{padding:6px 11px;font-size:14px}.brand{font-size:16px}.brand small{display:none}#btnInstall{display:none!important}.pill{padding:4px 9px;font-size:13px}.pill .rl{display:none}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -45,7 +48,7 @@ main{overflow:auto;padding:18px clamp(12px,3vw,32px) 60px}
 <header class="top">
  <button id="btnList" class="only-m" aria-label="녹음 목록">목록</button>
  <div class="brand">녹음노트<small>음성기록 · 회의록</small></div>
- <span id="recPill" class="pill" hidden title="녹음 화면으로">● REC 00:00:00</span>
+ <span id="recPill" class="pill" hidden title="녹음 화면으로">● <span class="rl">REC </span><span id="pillT">00:00:00</span></span>
  <button id="btnInstall" hidden title="이 PC에 앱으로 설치">앱 설치</button>
  <button id="btnNew" class="primary">+ 새 녹음</button>
 </header>
@@ -79,6 +82,7 @@ main{overflow:auto;padding:18px clamp(12px,3vw,32px) 60px}
   <button id="bSelDel" class="del" disabled>삭제</button><button id="bSelCancel">취소</button>
  </div>
  <div id="list"></div>
+ <button id="btnInstall2" hidden style="width:100%;margin-top:12px">이 기기에 앱으로 설치</button>
  <div class="bk"><button id="bExp">백업 내보내기</button><button id="bImp">백업 가져오기</button><input type="file" id="fImp" accept=".json,application/json" hidden></div>
  <p class="hint" id="bkHint" style="margin:6px 2px">녹음 목록은 이 기기·브라우저에만 저장됩니다.</p>
 </aside>
@@ -92,14 +96,44 @@ main{overflow:auto;padding:18px clamp(12px,3vw,32px) 60px}
 .meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),#9bd36a,var(--rec));transition:width .08s}
 .status{font-size:14px;color:var(--sub);width:100%}
 .status.on{color:var(--rec);font-weight:700}
-.ctrls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:18px 0}
+.ctrls{display:grid;gap:10px;margin:18px 0}
+/* 녹음 화면: 대기/녹음 상태별 배치 */
+#recView.idle .rec-only,#recView.on .idle-only{display:none!important}
+#recView.idle .ctrls{grid-template-columns:1fr}
+#recView.idle .start{min-height:68px;font-size:20px;box-shadow:0 6px 18px rgba(229,72,77,.28)}
+#recView.on .ctrls{grid-template-columns:repeat(4,minmax(0,1fr))}
+#recView.on .recbar{position:sticky;top:0;z-index:4;background:var(--card);margin:calc(-1*clamp(14px,2.4vw,24px)) calc(-1*clamp(14px,2.4vw,24px)) 12px;padding:clamp(14px,2.4vw,24px) clamp(14px,2.4vw,24px) 8px;border-radius:16px 16px 0 0;border-bottom:1px solid var(--line)}
+#recView.on .timer{color:var(--rec)}
+#recView.paused .timer{color:var(--sub)}#recView.paused #bPause{background:var(--acc);border-color:var(--acc);color:#fff}
+.rcard .ctrls{margin:14px 0 12px}
+.t0{display:grid;gap:4px;font-size:13px;color:var(--sub);margin:0 0 12px}
+.live{border-top:1px solid var(--line);padding-top:12px}
+.live h3{display:flex;align-items:baseline;gap:8px}
+.ask{border:2px solid #d9a200;background:#fff8e1;color:#5a4200;border-radius:12px;padding:12px 14px;margin:0 0 12px;font-size:14px}
+.ask b{display:block;margin-bottom:4px;font-size:15px}.ask ol{margin:6px 0;padding-left:20px}
+.askbtn{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.askbtn .go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+@media (prefers-color-scheme:dark){.ask{background:#2e2610;color:#ffe2a0}}
+.priv.mid{background:#fff4d6;color:#7a5600}
+.priv b{font-weight:800;display:block}
+details.save summary .sum{font-weight:500;color:var(--sub);font-size:13px;margin-left:6px}
+@media (max-width:820px){
+ #recView.on .recbar{position:fixed;left:0;right:0;bottom:0;top:auto;margin:0;z-index:6;border-radius:18px 18px 0 0;border:1px solid var(--line);border-bottom:0;box-shadow:0 -6px 24px rgba(0,0,0,.14);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+ #recView.on .recTop{flex-wrap:nowrap;gap:10px}
+ #recView.on .timer{font-size:30px}
+ #recView.on .meter{flex:1 1 60px}
+ #recView.on .status{display:none}
+ #recView.on .ctrls{margin:8px 0 0}
+ #recView.on{padding-bottom:170px}
+ body.recording #toast{bottom:180px}
+}
+@media (max-width:600px){#recView.on .ctrls{grid-template-columns:1fr 1fr}#recView.on .big{min-height:52px}.timer{font-size:44px}#recView.on .recTop{gap:6px 14px}}
+
 .priv{border-radius:10px;padding:10px 12px;font-size:14px;margin:0 0 12px;font-weight:600}.priv.ok{background:#e6f2ee;color:#1f6f5c}.priv.no{background:#fde8e8;color:#9b1c1c}
 .bmbar{display:flex;align-items:center;gap:8px;margin:0 0 10px}.bmbar span{white-space:nowrap;font-size:14px;color:var(--sub)}
 .spk{color:var(--acc);font-weight:700;margin-right:4px}
 .big{min-height:56px;font-size:16px;font-weight:700;border-radius:14px}
 .start{background:var(--rec);border-color:var(--rec);color:#fff}
 .stop{background:var(--ink);border-color:var(--ink);color:var(--bg)}
-@media (max-width:600px){.ctrls{grid-template-columns:1fr 1fr}}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px 14px}
 .grid label{font-size:13px;color:var(--sub);display:grid;gap:4px}
 details.save{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
@@ -119,34 +153,48 @@ details.save summary{cursor:pointer;font-weight:700;padding:6px 0}
 .lseg.mark time{color:var(--star)}
 #interim{color:var(--sub);font-style:italic;min-height:1.6em;margin:8px 0 0}
 </style>
-<section id="recView">
- <div class="card">
-  <div class="recTop">
-   <div class="timer" id="timer">00:00:00</div>
-   <div class="meter" aria-hidden="true"><i id="lvl"></i></div>
-   <div class="status" id="status">대기 중 · 녹음 시간 제한 없음</div>
+<section id="recView" class="idle">
+ <div class="card rcard">
+  <div class="recbar">
+   <div class="recTop">
+    <div class="timer" id="timer">00:00:00</div>
+    <div class="meter" aria-hidden="true"><i id="lvl"></i></div>
+    <div class="status" id="status">대기 중 · 녹음 시간 제한 없음</div>
+   </div>
+   <div class="ctrls">
+    <button id="bStart" class="big start idle-only">● 녹음 시작</button>
+    <button id="bPause" class="big rec-only" disabled>일시정지</button>
+    <button id="bMark" class="big rec-only" disabled>북마크</button>
+    <button id="bSpk" class="big rec-only" disabled>화자 전환</button>
+    <button id="bStop" class="big stop rec-only" disabled>■ 녹음 종료</button>
+   </div>
   </div>
+  <div id="srAsk" class="ask" hidden></div>
+  <div id="micHelp" class="ask" hidden></div>
   <div id="priv" class="priv ok"></div>
-  <div class="bmbar" id="bmbar" hidden><span id="bmLbl">현재 안건 이름</span><input type="text" id="bmName" placeholder="예: 사업 추진 일정 (비우면 자동)"></div>
-  <div class="ctrls">
-   <button id="bStart" class="big start">녹음 시작</button>
-   <button id="bPause" class="big" disabled>일시정지</button>
-   <button id="bMark" class="big" disabled>북마크 (안건)</button>
-   <button id="bSpk" class="big" disabled>화자 전환</button>
-   <button id="bStop" class="big stop" disabled>녹음 종료</button>
+  <label class="t0 idle-only">회의명<input type="text" id="title0" placeholder="비우면 날짜·시간으로 저장"></label>
+  <div class="bmbar rec-only" id="bmbar"><span id="bmLbl">현재 안건 이름</span><input type="text" id="bmName" placeholder="예: 사업 추진 일정 (비우면 자동)"></div>
+  <div class="live">
+   <h3>실시간 음성기록 <span class="hint" id="liveCnt"></span></h3>
+   <p class="hint only-m rec-only" id="statusM" style="margin:-4px 0 6px"></p>
+   <div id="liveList"><p class="empty">녹음을 시작하면 말한 내용이 여기에 문장 단위로 기록됩니다.</p></div>
+   <p id="interim"></p>
   </div>
+  <div id="warn" class="warn" hidden></div>
+ </div>
+ <div class="card setcard">
   <div class="grid">
-   <label>마이크<select id="mic"><option value="">기본 마이크</option></select></label>
+   <label>마이크<select id="mic"><option value="">기본 마이크 (기기 설정)</option></select></label>
    <label>인식 언어<select id="lang">
     <option value="ko-KR">한국어</option><option value="en-US">영어</option><option value="ja-JP">일본어</option><option value="zh-CN">중국어(간체)</option><option value="es-ES">스페인어</option><option value="fr-FR">프랑스어</option><option value="de-DE">독일어</option><option value="vi-VN">베트남어</option>
    </select></label>
    <label>음성인식<select id="srMode">
     <option value="local">기기 안에서만 (외부 전송 없음)</option><option value="off">끄기 (녹음만)</option><option value="cloud">Google 서버 사용 (외부 전송됨)</option>
    </select></label>
-   <label>회의명<input type="text" id="title0" placeholder="비우면 날짜·시간으로 저장"></label>
   </div>
-  <details class="save" open>
-   <summary>저장 설정</summary>
+  <p class="hint" id="micInfo"></p>
+  <details class="save" id="dSave">
+   <summary>저장 설정 <span class="sum" id="saveSum"></span></summary>
    <div class="row"><span>저장 위치</span><b id="dirName">다운로드 폴더</b><button id="bDir">폴더 지정</button><button id="bDirReset">다운로드 폴더로</button></div>
    <div class="row"><span>녹음 형식</span><select id="afmt" style="width:auto">
     <option value="mp3">MP3 · 추천 (어디서나 재생, 1시간 약 28MB)</option>
@@ -160,10 +208,10 @@ details.save summary{cursor:pointer;font-weight:700;padding:6px 0}
     <label class="chk"><input type="checkbox" id="oMd" checked>MD</label>
     <label class="chk"><input type="checkbox" id="oDocx" checked>DOCX</label>
    </div>
-   <p class="hint">녹음을 종료하면 위에서 고른 파일이 바로 저장됩니다. 파일명: <code>2026-12-09_150412_제목.mp3 / .md / .docx</code></p>
+   <p class="hint">녹음을 종료하면 고른 파일이 바로 저장되고, 기록 화면에 파일별 저장 결과가 표시됩니다. 파일명: <code>2026-12-09_150412_제목.mp3 / .md / .docx</code></p>
   </details>
-  <details class="save">
-   <summary>인식 보정 (고칠 말 사전 · 키워드 제외 · 화자 이름)</summary>
+  <details class="save" id="dFix">
+   <summary>인식 보정 <span class="sum" id="fixSum"></span></summary>
    <label class="hint" style="display:block">고칠 말 사전 — 한 줄에 <code>잘못 들은 말 → 바른 말</code>. 새 문장에 자동 적용되고, 기록 화면의 [사전 적용]으로 지난 기록도 고칩니다. <code>#</code>으로 시작하는 줄은 무시합니다.</label>
    <textarea id="dictTxt" rows="5" style="margin-top:6px;line-height:1.6"></textarea>
    <label class="hint" style="display:block;margin-top:12px">키워드에서 뺄 단어 (쉼표로 구분). 기록의 키워드를 눌러도 여기 추가됩니다.</label>
@@ -171,13 +219,7 @@ details.save summary{cursor:pointer;font-weight:700;padding:6px 0}
    <label class="hint" style="display:block;margin-top:12px">화자 이름 (쉼표로 구분, [화자 전환]을 누를 때마다 순서대로 바뀜)</label>
    <input type="text" id="spkTxt" style="margin-top:6px" placeholder="화자1, 화자2">
   </details>
-  <p class="hint">북마크를 누르면 회의록의 안건이 그 지점에서 나뉘고, 위 칸에 안건 이름을 적을 수 있습니다. 단축키 — Alt+R 시작/종료 · Alt+P 일시정지 · Alt+B 북마크 · Alt+S 화자 전환. 녹음 중에는 화면 꺼짐을 막습니다.</p>
-  <div id="warn" class="warn" hidden></div>
- </div>
- <div class="card live">
-  <h3>실시간 음성기록</h3>
-  <div id="liveList"><p class="empty">녹음을 시작하면 말한 내용이 여기에 문장 단위로 기록됩니다.</p></div>
-  <p id="interim"></p>
+  <p class="hint">북마크를 누르면 회의록의 안건이 그 지점에서 나뉘고, 안건 이름 칸에 이름을 적을 수 있습니다. 단축키 — Alt+R 시작/종료 · Alt+P 일시정지 · Alt+B 북마크 · Alt+S 화자 전환. 녹음 중에는 화면 꺼짐을 막습니다.</p>
  </div>
 </section>
 
@@ -197,6 +239,11 @@ details.save summary{cursor:pointer;font-weight:700;padding:6px 0}
 .seg.star .tx{background:var(--hi);box-shadow:0 0 0 3px var(--hi)}
 .ts{border:0;background:none;color:var(--acc);font-weight:700;padding:2px 0;min-height:0;font-variant-numeric:tabular-nums;text-align:left}
 .seg p{margin:0;outline:none;border-radius:4px}
+.savebox{padding:14px 16px}.svh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:6px}.svh .hint{margin:0;flex:1}.svh .x{border:0;background:none;min-height:0;font-size:20px;color:var(--sub)}
+.svr{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+.svk{font-weight:700}.svs b{display:block}.svr.ok .svs b{color:var(--acc)}.svr.dl .svs b{color:#1d5fb4}.svr.bad .svs b,.svr.bad .svk{color:var(--rec)}.svr.warn .svs b{color:#8a5a00}
+.svr button{min-height:36px;padding:6px 12px;font-size:14px}.lnk{border:0;background:none;color:var(--acc);text-decoration:underline;min-height:0;padding:0}
+@media (max-width:600px){.svr{grid-template-columns:1fr auto}.svk{grid-column:1/-1}}
 .kw button{border:0;background:var(--acc2);color:var(--acc);border-radius:99px;padding:3px 12px;font-size:14px;font-weight:600;min-height:0}
 .sec{border-left:3px solid var(--acc);padding:4px 0 4px 12px;margin:10px 0 14px}.sec h5{margin:0 0 4px;font-size:15px}
 .stb{border:0;background:none;color:var(--line);font-size:20px;min-height:0;padding:0}
@@ -247,6 +294,7 @@ h4{margin:14px 0 4px;font-size:15px}
    <button id="aDel" class="del">삭제</button>
   </div>
  </div>
+ <div id="saveBox" class="card savebox" hidden></div>
  <div class="card">
   <div class="tabs" role="tablist">
    <button data-tab="min" class="on">회의록</button><button data-tab="tx">음성기록</button><button data-tab="sum">구간 · 키워드</button><button data-tab="memo">메모</button>
@@ -311,90 +359,142 @@ async function loadMics(){
  if(!navigator.mediaDevices?.enumerateDevices)return;
  const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput');
  const saved=LS.get('mic','');const sel=$('mic');const keep=sel.value||saved;
- sel.innerHTML='<option value="">기본 마이크</option>'+ds.filter(d=>d.deviceId&&d.deviceId!=='default'&&d.deviceId!=='communications').map((d,i)=>`<option value="${esc(d.deviceId)}">${esc(d.label||'마이크 '+(i+1))}</option>`).join('');
+ sel.innerHTML='<option value="">기본 마이크 (기기 설정)</option>'+ds.filter(d=>d.deviceId&&d.deviceId!=='default'&&d.deviceId!=='communications').map((d,i)=>`<option value="${esc(d.deviceId)}">${esc(d.label||'마이크 '+(i+1))}</option>`).join('');
  if([...sel.options].some(o=>o.value===keep))sel.value=keep;
+ micInfo();
 }
-$('mic').onchange=()=>LS.set('mic',$('mic').value);
+$('mic').onchange=()=>{LS.set('mic',$('mic').value);micInfo()};
+function micInfo(){const o=$('mic').selectedOptions[0];const hasLabels=[...$('mic').options].some(x=>x.value);
+ $('micInfo').textContent=hasLabels?`녹음과 음성인식 모두 이 마이크를 씁니다: ${o?o.textContent:'기본 마이크'}`:'처음 녹음할 때 마이크 권한을 허용하면 이 기기에 연결된 마이크 목록(내장 마이크, 헤드셋 등)이 나타납니다.'}
 navigator.mediaDevices?.addEventListener?.('devicechange',loadMics);
 loadMics();
 
 /* ---------- save folder ---------- */
 const canDir='showDirectoryPicker' in window;
 if(!canDir){$('bDir').hidden=true;$('bDirReset').hidden=true;$('dirName').textContent='다운로드 폴더 (이 기기에서는 폴더 지정 미지원)'}
-async function loadDir(){try{dirHandle=await DB.get('dir')||null}catch{}$('dirName').textContent=dirHandle?dirHandle.name:'다운로드 폴더'}
+async function loadDir(){try{dirHandle=await DB.get('dir')||null}catch{}$('dirName').textContent=dirHandle?dirHandle.name:'다운로드 폴더';updSaveSum()}
 async function ensurePerm(h){try{if(await h.queryPermission({mode:'readwrite'})==='granted')return true;return await h.requestPermission({mode:'readwrite'})==='granted'}catch{return false}}
-$('bDir').onclick=async()=>{try{dirHandle=await showDirectoryPicker({mode:'readwrite',id:'recnote'});await DB.set('dir',dirHandle);$('dirName').textContent=dirHandle.name;toast('저장 위치: '+dirHandle.name)}catch(e){if(e.name!=='AbortError')toast('폴더를 지정하지 못했습니다')}};
-$('bDirReset').onclick=async()=>{dirHandle=null;try{await DB.rm('dir')}catch{}$('dirName').textContent='다운로드 폴더';toast('다운로드 폴더에 저장합니다')};
+$('bDir').onclick=async()=>{try{dirHandle=await showDirectoryPicker({mode:'readwrite',id:'recnote'});await DB.set('dir',dirHandle);$('dirName').textContent=dirHandle.name;updSaveSum();toast('저장 위치: '+dirHandle.name)}catch(e){if(e.name!=='AbortError')toast('폴더를 지정하지 못했습니다')}};
+$('bDirReset').onclick=async()=>{dirHandle=null;try{await DB.rm('dir')}catch{}$('dirName').textContent='다운로드 폴더';updSaveSum();toast('다운로드 폴더에 저장합니다')};
 async function saveFile(name,blob,day,useDir){
- if(dirHandle&&useDir){try{let d=dirHandle;if($('oDateDir').checked)d=await d.getDirectoryHandle(day,{create:true});const fh=await d.getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(blob);await w.close();return dirHandle.name+($('oDateDir').checked?'/'+day:'')}catch(e){console.warn(e)}}
- const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),8000);await sleep(400);return '다운로드 폴더';
+ let ferr=null;
+ if(dirHandle&&useDir){try{let d=dirHandle;if($('oDateDir').checked)d=await d.getDirectoryHandle(day,{create:true});const fh=await d.getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(blob);await w.close();
+   return{how:'folder',where:dirHandle.name+($('oDateDir').checked?'/'+day:'')+'/'+name}}catch(e){ferr=e.name||'오류';console.warn(e)}}
+ else if(dirHandle&&!useDir)ferr='permission';
+ try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);await sleep(400);
+  return{how:'download',where:'다운로드 폴더/'+name,ferr}}catch(e){return{how:'fail',err:e.message||String(e),ferr}}
 }
 
+/* ---------- 설정 요약 (접힌 상태에도 보이게) ---------- */
+function updSaveSum(){const f=$('afmt').value.toUpperCase();const w=dirHandle?('폴더: '+dirHandle.name+($('oDateDir').checked?'/날짜별':'')):'다운로드 폴더';
+ const k=[['oAudio','녹음'],['oMd','MD'],['oDocx','DOCX']].filter(([id])=>$(id).checked).map(x=>x[1]).join('·')||'자동 저장 안 함';
+ $('saveSum').textContent=`${f} · ${w} · ${k}`}
+function updFixSum(){try{$('fixSum').textContent=`사전 ${dictPairs().length}개 · 화자 ${spkNames().join('/')}`}catch{}}
+['afmt','oDateDir','oAudio','oMd','oDocx'].forEach(id=>$(id).addEventListener('change',updSaveSum));
 /* ---------- 외부 전송 안내 · 보정 설정 ---------- */
 LS.del('tgt');LS.del('oLiveTr');
-function privMsg(){const m=$('srMode').value,P=$('priv');
- if(m==='cloud'){P.className='priv no';P.textContent='주의: 음성인식을 위해 말소리가 Google 서버로 전송됩니다. 외부 유출이 안 되는 회의에서는 쓰지 마세요.'}
- else{P.className='priv ok';P.textContent=m==='off'?'외부 전송 없음 · 음성인식 없이 녹음만 하고, 모든 파일은 이 기기에 저장됩니다.':'외부 전송 없음 · 음성인식은 이 기기 안에서만 처리하고, 모든 파일은 이 기기에 저장됩니다.'}}
-$('srMode').addEventListener('change',()=>{if($('srMode').value==='cloud'&&!confirm('Google 서버 음성인식을 쓰면 회의 음성이 외부로 전송됩니다. 그래도 바꿀까요?'))$('srMode').value='local';LS.set('srMode',$('srMode').value);privMsg()});
+let localSt={state:'checking',reason:''};
+/* 일부 브라우저는 지원 확인 중 페이지가 멈출 수 있어, 확인 전에 표시를 남기고 멈춘 적이 있으면 다시 시도하지 않음 */
+async function safeAvail(lang){
+ if(LS.get('srProbe','')==='pending')throw{crash:true};
+ LS.set('srProbe','pending');
+ try{return await SR.available({langs:[lang],processLocally:true})}finally{LS.set('srProbe','done')}}
+async function safeInstall(lang){LS.set('srProbe','pending');try{return await SR.install({langs:[lang],processLocally:true})}finally{LS.set('srProbe','done')}}
+const langName=()=>$('lang').selectedOptions[0]?.textContent||$('lang').value;
+async function checkLocal(){const lang=$('lang').value;
+ if(!SR)localSt={state:'no',reason:'이 브라우저에는 음성인식 기능이 없습니다 (Firefox 등).'};
+ else if(!SR.available)localSt={state:'no',reason:'이 브라우저 버전은 기기 내 음성인식을 지원하지 않습니다. PC는 Chrome·Edge 최신 버전이 필요하고, 아이폰 Safari는 지원하지 않습니다.'};
+ else if(!LS.get('srProbeOK',false)&&LS.get('srProbe','')!=='pending'){localSt={state:'checking',reason:''}}
+ else{try{const a=await safeAvail(lang);
+  localSt=a==='available'?{state:'ok'}:(a==='downloadable'||a==='downloading')?{state:'download'}:{state:'no',reason:`이 기기에서는 ${langName()} 기기 내 음성인식 언어팩을 쓸 수 없습니다.`}}
+  catch(e){localSt={state:'no',reason:e&&e.crash?'이 브라우저는 기기 내 음성인식을 확인하다 멈춘 적이 있어 쓰지 않습니다.':'기기 내 음성인식 지원 여부를 확인하지 못했습니다.'}}}
+ privMsg()}
+function privMsg(){const m=$('srMode').value,P=$('priv');let h;
+ if(m==='cloud'){P.className='priv no';h='<b>처리: Google 서버 음성인식 · 외부 전송: 있음</b>말소리가 Google 서버로 전송됩니다. 외부 유출이 안 되는 회의에서는 쓰지 마세요. 녹음 파일과 기록은 이 기기에 저장됩니다.'}
+ else if(m==='off'){P.className='priv ok';h='<b>처리: 녹음만 (음성인식 안 함) · 외부 전송: 없음</b>녹음 파일과 기록은 이 기기에만 저장됩니다.'}
+ else{const st=localSt.state;P.className='priv '+(st==='no'?'mid':'ok');
+  h='<b>처리: 이 기기 안에서 음성인식 · 외부 전송: 없음</b>'+(st==='ok'?'이 기기에서 바로 쓸 수 있습니다.':st==='download'?'처음 녹음할 때 언어팩을 한 번 내려받습니다 (구글이 제공하는 기기용 모델, 회의 음성은 보내지 않음).':st==='no'?`${esc(localSt.reason)} 녹음을 시작하면 '녹음만 계속'할지 묻습니다.`:'지원 여부는 녹음을 시작할 때 확인합니다.')}
+ P.innerHTML=h}
+$('lang').addEventListener('change',checkLocal);
+$('srMode').addEventListener('change',()=>{if($('srMode').value==='cloud'&&!confirm('Google 서버 음성인식을 쓰면 회의 음성이 외부로 전송됩니다. 그래도 바꿀까요?'))$('srMode').value='local';LS.set('srMode',$('srMode').value);privMsg();hideAsk()});
 if(LS.get('srMode',null)==null)$('srMode').value='local';
-privMsg();
+privMsg();checkLocal();
 const DICT_DEF='유비원 → 유비온\n유리온 → 유비온\n유희열 → 유비온\n# 무술 → 무들   (일반 단어일 수 있어 꺼 둠. 쓰려면 맨 앞 # 지우기)\n# 잡아 → 자바';
 $('dictTxt').value=LS.get('dict',DICT_DEF);$('kwxTxt').value=LS.get('kwx','');$('spkTxt').value=LS.get('spk','');
-$('dictTxt').oninput=()=>LS.set('dict',$('dictTxt').value);
+$('dictTxt').oninput=()=>{LS.set('dict',$('dictTxt').value);updFixSum()};
 $('kwxTxt').oninput=()=>{LS.set('kwx',$('kwxTxt').value);if(curId)renderSum()};
-$('spkTxt').oninput=()=>{LS.set('spk',$('spkTxt').value);updSpk()};
+$('spkTxt').oninput=()=>{LS.set('spk',$('spkTxt').value);updSpk();updFixSum()};
 function dictPairs(){return $('dictTxt').value.split('\n').map(l=>l.trim()).filter(l=>l&&!l.startsWith('#')).map(l=>l.split(/\s*(?:→|->|=>|=)\s*/)).filter(a=>a.length>=2&&a[0]).map(a=>[a[0],a[1].replace(/\s+#.*$/,'')])}
 function applyDict(t){for(const [a,b] of dictPairs())t=t.split(a).join(b);return t}
 const spkNames=()=>{const a=$('spkTxt').value.split(',').map(x=>x.trim()).filter(Boolean);return a.length?a:['화자1','화자2']};
 function updSpk(){const a=spkNames();$('bSpk').textContent='화자: '+a[spkIdx%a.length]+' ▸'}
 
 /* ---------- recording ---------- */
-async function startRec(){
+function hideAsk(){$('srAsk').hidden=true;$('micHelp').hidden=true}
+function showSrAsk(){$('srAsk').innerHTML=`<b>이 기기에서는 기기 내 음성인식을 쓸 수 없습니다</b>${esc(localSt.reason||'')}<br>녹음만 계속하면 소리는 그대로 녹음·저장되고, 글자 기록만 남지 않습니다. 외부 전송은 없습니다.<div class="askbtn"><button class="go" data-ask="off">녹음만 계속</button><button data-ask="cancel">취소</button></div><p class="hint" style="margin:8px 0 0">글자 기록이 꼭 필요하면 아래 설정의 '음성인식'에서 Google 서버 사용을 직접 고를 수 있습니다 (외부 전송됨).</p>`;$('srAsk').hidden=false;$('srAsk').scrollIntoView({block:'nearest',behavior:'smooth'})}
+$('srAsk').onclick=e=>{const b=e.target.closest('[data-ask]');if(!b)return;hideAsk();if(b.dataset.ask==='off')startRec(true)};
+function micSteps(){
+ if(isIOS)return '<ol><li>아이폰 <b>설정 → Safari → 마이크</b>를 <b>허용</b> 또는 <b>묻기</b>로 바꿉니다.</li><li>또는 Safari 주소창 왼쪽 <b>가가(aA) → 웹 사이트 설정 → 마이크 → 허용</b>.</li><li>홈 화면 앱이면 앱을 완전히 닫았다가 다시 연 뒤 [다시 시도]를 누릅니다.</li></ol>';
+ if(/Android/i.test(navigator.userAgent))return '<ol><li>주소창 왼쪽 <b>사이트 정보(자물쇠) → 권한 → 마이크 → 허용</b>. 홈 화면 앱이면 앱 아이콘을 길게 눌러 <b>앱 정보 → 권한 → 마이크</b>.</li><li>그래도 안 되면 휴대폰 <b>설정 → 애플리케이션 → Chrome → 권한 → 마이크 → 허용</b>.</li><li>[다시 시도]를 누릅니다.</li></ol>';
+ return '<ol><li>브라우저: 주소창 왼쪽 <b>사이트 정보(자물쇠) → 마이크 → 허용</b>. 설치한 PC 앱: 창 오른쪽 위 <b>⋯ → 앱 정보 → 사이트 설정 → 마이크 → 허용</b>.</li><li>Windows <b>설정 → 개인 정보 및 보안 → 마이크</b>에서 \'마이크 액세스\'와 \'데스크톱 앱이 마이크에 액세스\'가 켜져 있는지 확인합니다.</li><li>[다시 시도]를 누릅니다.</li></ol>'}
+function showMicHelp(e){const n=e&&e.name;let why,how;
+ if(n==='NotAllowedError'||n==='SecurityError'){why='마이크 사용이 허용되지 않았습니다.';how=micSteps()}
+ else if(n==='NotFoundError'||n==='OverconstrainedError'){why='마이크를 찾지 못했습니다.';how='이 기기에 마이크가 연결되어 있는지(PC는 내장 마이크·헤드셋) 확인하고, 아래 설정의 마이크를 \'기본 마이크\'로 바꾼 뒤 다시 시도하세요.'}
+ else if(n==='NotReadableError'||n==='AbortError'){why='다른 프로그램이 마이크를 쓰고 있어 켜지 못했습니다.';how='Zoom·Teams·다른 녹음 앱처럼 마이크를 쓰는 프로그램을 닫고 다시 시도하세요.'}
+ else{why='마이크를 켜지 못했습니다 ('+esc(n||'알 수 없는 오류')+').';how=micSteps()}
+ $('micHelp').innerHTML=`<b>${why}</b><div>${how}</div><div class="askbtn"><button class="go" data-mic="retry">다시 시도</button><button data-mic="close">닫기</button></div>`;$('micHelp').hidden=false;$('micHelp').scrollIntoView({block:'nearest',behavior:'smooth'})}
+$('micHelp').onclick=e=>{const b=e.target.closest('[data-mic]');if(!b)return;hideAsk();if(b.dataset.mic==='retry')startRec(noSR)};
+let noSR=false,fmtNote='';
+async function startRec(forceOff){
  if(state!=='idle')return;
- if(!navigator.mediaDevices?.getUserMedia){toast('마이크를 사용할 수 없습니다');return}
+ forceOff=forceOff===true;noSR=forceOff;hideAsk();
+ if(!navigator.mediaDevices?.getUserMedia){showMicHelp({name:location.protocol==='https:'?'NotFoundError':'SecurityError'});return}
  const c={echoCancellation:true,noiseSuppression:true,autoGainControl:true};
  const mid=$('mic').value;if(mid)c.deviceId={exact:mid};
  srLocalOK=false;
- if($('srMode').value==='local')srLocalOK=await prepLocal($('lang').value);
+ if($('srMode').value==='local'&&!forceOff){const r=await prepLocal($('lang').value);if(!r){showSrAsk();return}srLocalOK=true}
  try{actx=new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch{actx=null}
  try{stream=await navigator.mediaDevices.getUserMedia({audio:c})}
- catch(e){try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e2){try{actx&&actx.close()}catch{}actx=null;toast('마이크 권한이 필요합니다. 주소창의 마이크 아이콘에서 허용해 주세요.',5000);return}}
+ catch(e){let err=e;if(e&&e.name==='OverconstrainedError'){try{stream=await navigator.mediaDevices.getUserMedia({audio:true});err=null;toast('선택한 마이크를 찾지 못해 기본 마이크로 녹음합니다',4500)}catch(e2){err=e2}}
+  if(err){try{actx&&actx.close()}catch{}actx=null;showMicHelp(err);return}}
+ fmtNote='';
  loadMics();
  meterStart();
  let af=$('afmt').value;pcm=null;mrec=null;
- if(af==='mp3'&&!window.lamejs){af='wav';toast('MP3 변환기를 불러오지 못해(인터넷 확인) 이번 녹음은 WAV로 저장합니다',4500)}
+ if(af==='mp3'&&!window.lamejs){af='wav';fmtNote='MP3 변환기를 불러오지 못해 WAV로 저장했습니다.';toast(fmtNote,4500)}
  const MP4=['audio/mp4;codecs=mp4a.40.2','audio/mp4'];
  const mrOk=m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m);
- if(af==='mp4'&&!MP4.some(mrOk)){af=window.lamejs?'mp3':'wav';toast('이 브라우저는 MP4 녹음을 지원하지 않아 '+af.toUpperCase()+'로 저장합니다',4500)}
+ if(af==='mp4'&&!MP4.some(mrOk)){af=window.lamejs?'mp3':'wav';fmtNote='이 브라우저는 MP4 녹음을 지원하지 않아 '+af.toUpperCase()+'로 저장했습니다.';toast(fmtNote,4500)}
  if((af==='mp3'||af==='wav')&&msrc){try{pcmStart(af)}catch(e){pcm=null}}
  if(!pcm){
   mime=(af==='mp4'?MP4:['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus']).find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))||'';
   mrec=new MediaRecorder(stream,mime?{mimeType:mime,audioBitsPerSecond:64000}:undefined);
   chunks=[];mrec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};mrec.start(1000);
  }
- cur={id:'n'+Date.now(),created:Date.now(),title:'',lang:$('lang').value,target:'none',sr:$('srMode').value,segments:[],bookmarks:[],agNames:[],memo:'',duration:0};spkIdx=0;updSpk();$('bmName').value='';$('bmLbl').textContent='현재 안건 이름';$('bmbar').hidden=false;
+ cur={id:'n'+Date.now(),created:Date.now(),title:'',lang:$('lang').value,target:'none',sr:forceOff?'off':$('srMode').value,fmtNote,mic:(stream.getAudioTracks()[0]||{}).label||'',segments:[],bookmarks:[],agNames:[],memo:'',duration:0};spkIdx=0;updSpk();$('bmName').value='';$('bmLbl').textContent='현재 안건 이름';
  acc=0;segStart=performance.now();state='rec';interimStart=null;srStopped=false;
  recogOn=false;startRecog();watchdog();keepAwake();
  tick=setInterval(updTimer,250);updTimer();
  showRec();setBtns();renderLive();
- $('status').textContent='녹음 중 · '+(useSR()?(cur.sr==='cloud'?'음성인식 켜짐 (Google 서버)':'음성인식 켜짐 (기기 내)'):'음성인식 꺼짐 (녹음만)');$('status').classList.add('on');
+ $('statusM').textContent=$('status').textContent='녹음 중 · '+(useSR()?(cur.sr==='cloud'?'음성인식: Google 서버 (외부 전송)':'음성인식: 기기 내'):'음성인식 꺼짐 (녹음만)')+(cur.mic?' · 마이크: '+cur.mic:'');$('status').classList.add('on');
 }
 function pauseRec(){
- if(state==='rec'){acc=elapsed();state='paused';try{mrec.pause()}catch{}try{recog&&recog.stop()}catch{}$('status').textContent='일시정지';$('status').classList.remove('on');$('bPause').textContent='계속'}
- else if(state==='paused'){segStart=performance.now();state='rec';try{mrec.resume()}catch{}recogOn=false;startRecog();$('status').textContent='녹음 중';$('status').classList.add('on');$('bPause').textContent='일시정지'}
+ if(state==='rec'){acc=elapsed();state='paused';try{mrec.pause()}catch{}try{recog&&recog.stop()}catch{}$('statusM').textContent=$('status').textContent='일시정지 중 · [계속]을 누르면 이어서 녹음';$('recView').classList.add('paused');$('status').classList.remove('on');$('bPause').textContent='계속'}
+ else if(state==='paused'){segStart=performance.now();state='rec';try{mrec.resume()}catch{}recogOn=false;startRecog();$('statusM').textContent=$('status').textContent='녹음 중';$('recView').classList.remove('paused');$('status').classList.add('on');$('bPause').textContent='일시정지'}
  setBtns();
 }
 function mark(){if(state==='idle')return;const t=elapsed();cur.bookmarks.push(t);const k=cur.bookmarks.length;$('bmName').value='';$('bmLbl').textContent=`안건 ${k+1} 이름`;renderLive();draft();toast('북마크 '+fmtS(t)+' · 새 안건 시작')}
 $('bmName').oninput=()=>{if(!cur)return;cur.agNames[cur.bookmarks.length]=$('bmName').value;draft()};
 function spkNext(){if(state==='idle'||!cur)return;const a=spkNames();if(!cur.spkUsed){cur.spkUsed=true;cur.segments.forEach(s=>{if(!s.sp)s.sp=a[0]})}spkIdx=(spkIdx+1)%a.length;updSpk();toast('화자: '+a[spkIdx]);draft()}
 async function prepLocal(lang){
- if(!SR)return false;
- if(!SR.available){warn('이 브라우저는 기기 내 음성인식을 지원하지 않아, 이번 녹음은 음성인식 없이 녹음만 합니다. (PC Chrome·Edge 최신 버전 필요)');return false}
- try{const a=await SR.available({langs:[lang],processLocally:true});
-  if(a==='available')return true;
-  if(a==='downloadable'||a==='downloading'){toast('기기용 음성인식 언어팩을 내려받는 중입니다 (처음 한 번)',8000);const ok=await SR.install({langs:[lang],processLocally:true});if(ok)return true}
- }catch(e){}
- warn('이 기기에서는 선택한 언어의 기기 내 음성인식을 쓸 수 없어, 이번 녹음은 음성인식 없이 녹음만 합니다. 외부 전송 없이 진행됩니다.');return false}
+ if(localSt.state==='no'&&localSt.reason)return false;
+ if(!SR||!SR.available){await checkLocal();return false}
+ try{const a=await safeAvail(lang);LS.set('srProbeOK',true);
+  if(a==='available'){localSt={state:'ok'};privMsg();return true}
+  if(a==='downloadable'||a==='downloading'){$('status').textContent='기기용 음성인식 언어팩을 내려받는 중… (처음 한 번)';const ok=await safeInstall(lang);$('status').textContent='대기 중 · 녹음 시간 제한 없음';if(ok){localSt={state:'ok'};privMsg();return true}
+   localSt={state:'no',reason:'언어팩을 내려받지 못했습니다. 인터넷 연결을 확인하거나 잠시 뒤 다시 시도하세요.'};privMsg();return false}
+  localSt={state:'no',reason:`이 기기에서는 ${langName()} 기기 내 음성인식 언어팩을 쓸 수 없습니다.`};privMsg();return false
+ }catch(e){localSt={state:'no',reason:e&&e.crash?'이 브라우저는 기기 내 음성인식을 확인하다 멈춘 적이 있어 쓰지 않습니다.':'기기 내 음성인식을 준비하지 못했습니다.'};privMsg();return false}}
 let step='';
 async function stopRec(){
  if(state!=='rec'&&state!=='paused')return;
@@ -420,24 +520,24 @@ async function stopInner(){
  const it=$('interim').textContent.trim();if(it)cur.segments.push({t:interimStart??dur,text:it,tr:'',star:false});$('interim').textContent='';
  cur.duration=dur;cur.mime=ablob.type;cur.audio=ablob;
  cur.title=$('title0').value.trim()||defTitle(cur.created);
- step='번역';$('bmbar').hidden=true;clearInterval(wd);
+ step='마무리';clearInterval(wd);
  const n=cur;cur=null;ensureMin(n);
- step='기기에 보관';try{if(n.audio&&n.audio.size)await DB.putAudio(n.id,n.audio)}catch(e){warn('녹음 파일을 기기 목록에 보관하지 못했습니다('+(e&&e.name)+'). 아래 [녹음 파일] 버튼으로 바로 저장하세요.')}
+ step='기기에 보관';try{if(n.audio&&n.audio.size)await DB.putAudio(n.id,n.audio)}catch(e){n._audioUnsaved=true}
  try{await DB.put(n)}catch(e){warn('기록을 기기 목록에 보관하지 못했습니다('+(e&&e.name)+').')}
  notes.unshift(n);LS.del('draft');
- state='idle';setBtns();$('recPill').hidden=true;$('title0').value='';
+ state='idle';setBtns();$('recView').classList.remove('paused');$('recPill').hidden=true;$('title0').value='';
  $('status').textContent='대기 중 · 녹음 시간 제한 없음';$('status').classList.remove('on');$('bPause').textContent='일시정지';
  $('liveList').innerHTML='<p class="empty">녹음을 시작하면 말한 내용이 여기에 문장 단위로 기록됩니다.</p>';$('timer').textContent='00:00:00';
  step='화면 표시';renderList();openNote(n.id);
  if(n.audio&&!n.audio.size)warn('녹음된 소리가 비어 있습니다. 저장 설정에서 녹음 형식을 MP4로 바꿔 다시 시도해 보세요.');
  step='파일 저장';
- if(isIOS){toast('아이폰은 위의 [전체 저장] 버튼을 눌러 파일 앱에 저장하세요',6000);return}
- const where=await exportNote(n,{audio:$('oAudio').checked,md:$('oMd').checked,docx:$('oDocx').checked},useDir);
- if(where)toast('저장 완료 → '+where,4000);
+ const want={audio:$('oAudio').checked,md:$('oMd').checked,docx:$('oDocx').checked};
+ if(isIOS){const r=saveRes[n.id]={at:Date.now(),items:{}};['audio','md','docx'].filter(k=>want[k]).forEach(k=>r.items[k]={how:'cancel',err:''});renderSave();toast('아이폰은 [다시 받기] 또는 [전체 저장]을 눌러 파일 앱에 저장하세요',6000);return}
+ if(want.audio||want.md||want.docx){await exportNote(n,want,useDir);renderSave();$('saveBox').scrollIntoView({block:'nearest',behavior:'smooth'})}
 }
 function defTitle(ms){const d=new Date(ms);const h=d.getHours();return `${dkey(ms)} ${h<12?'오전':'오후'} ${h%12||12}:${p2(d.getMinutes())} 녹음`}
-function updTimer(){const t=fmt(elapsed());$('timer').textContent=t;$('recPill').textContent='● REC '+t}
-function setBtns(){const idle=state==='idle';$('bStart').disabled=!idle;$('bPause').disabled=idle||state==='stopping';$('bMark').disabled=idle||state==='stopping';$('bStop').disabled=idle||state==='stopping';$('bSpk').disabled=idle||state==='stopping';['mic','lang','srMode'].forEach(k=>$(k).disabled=!idle);$('recPill').hidden=idle}
+function updTimer(){const t=fmt(elapsed());$('timer').textContent=t;$('pillT').textContent=t}
+function setBtns(){const idle=state==='idle';$('recView').classList.toggle('idle',idle);$('recView').classList.toggle('on',!idle);document.body.classList.toggle('recording',!idle);$('bStart').disabled=!idle;$('bPause').disabled=idle||state==='stopping';$('bMark').disabled=idle||state==='stopping';$('bStop').disabled=idle||state==='stopping';$('bSpk').disabled=idle||state==='stopping';['mic','lang','srMode'].forEach(k=>$(k).disabled=!idle);$('recPill').hidden=idle}
 function meterStart(){msrc=null;try{if(!actx||actx.state==='closed')actx=new (window.AudioContext||window.webkitAudioContext)();actx.resume&&actx.resume();const src=actx.createMediaStreamSource(stream);msrc=src;anl=actx.createAnalyser();anl.fftSize=1024;src.connect(anl);const buf=new Uint8Array(anl.fftSize);
  const loop=()=>{anl.getByteTimeDomainData(buf);let s=0;for(const v of buf){const x=(v-128)/128;s+=x*x}const rms=Math.sqrt(s/buf.length);$('lvl').style.width=(state==='rec'?Math.min(100,rms*400):0)+'%';raf=requestAnimationFrame(loop)};loop()}catch(e){}}
 function f2i(f){const o=new Int16Array(f.length);for(let i=0;i<f.length;i++){const v=Math.max(-1,Math.min(1,f[i]));o[i]=v<0?v*0x8000:v*0x7FFF}return o}
@@ -466,7 +566,7 @@ function startRecog(){
  if(cur.sr==='local'){if(!('processLocally' in SR.prototype)){srStopped=true;warn('기기 내 음성인식을 켜지 못해 음성인식을 멈췄습니다. 외부 전송은 없습니다.');return}recog.processLocally=true}
  recog.onstart=()=>{recogOn=true};
  recog.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal){const txt=applyDict(r[0].transcript.trim());if(txt&&cur){const seg={t:interimStart??Math.max(0,elapsed()-2),text:txt,star:false};if(cur.spkUsed)seg.sp=spkNames()[spkIdx%spkNames().length];cur.segments.push(seg);renderLive();draft()}interimStart=null}else{if(interimStart==null)interimStart=elapsed();interim+=r[0].transcript}}$('interim').textContent=interim};
- recog.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){srStopped=true;warn('음성인식 권한이 거부되었습니다.')}else if(e.error==='language-not-supported'){srStopped=true;warn('이 언어는 기기 내 음성인식을 지원하지 않습니다. 녹음은 계속됩니다.')}else if(e.error==='audio-capture'){warn('음성인식이 마이크를 쓰지 못했습니다(일부 휴대폰은 녹음과 음성인식을 동시에 못 합니다).')}};
+ recog.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){srStopped=true;warn('음성인식 권한이 거부되어 음성인식을 멈췄습니다. 녹음은 계속됩니다.')}else if(e.error==='language-not-supported'){srStopped=true;warn('이 언어는 기기 내 음성인식을 지원하지 않습니다. 녹음은 계속됩니다.')}else if(e.error==='audio-capture'){warn('음성인식이 마이크를 쓰지 못했습니다(일부 휴대폰은 녹음과 음성인식을 동시에 못 합니다).')}};
  recog.onend=()=>{recogOn=false;if(state==='rec')setTimeout(()=>{if(state==='rec')startRecog()},250)};
  const track=stream&&stream.getAudioTracks()[0];
  try{track?recog.start(track):recog.start()}catch(e){try{recog.start()}catch(e2){}}
@@ -482,7 +582,8 @@ function renderLive(){
  const L=$('liveList');
  if(!items.length){L.innerHTML='<p class="empty">듣고 있어요… 말을 시작해 보세요.</p>';return}
  L.innerHTML=items.map(x=>x.b?`<div class="lseg mark"><time>${fmtS(x.t)}</time><div>★ 북마크 · 새 안건</div></div>`:`<div class="lseg"><time>${fmtS(x.t)}</time><div>${x.s.sp?`<span class="spk">${esc(x.s.sp)}</span>`:''}${esc(x.s.text)}</div></div>`).join('');
- const m=$('main');if(m.scrollHeight-m.scrollTop-m.clientHeight<200)m.scrollTop=m.scrollHeight;
+ $('liveCnt').textContent=`문장 ${cur.segments.length}개`;
+ const m=innerWidth<=820?document.scrollingElement:$('main');if(m.scrollHeight-m.scrollTop-m.clientHeight<260)m.scrollTop=m.scrollHeight;
 }
 
 /* ---------- list ---------- */
@@ -533,7 +634,7 @@ function openNote(id){
  if(audioURL)URL.revokeObjectURL(audioURL);audioURL=n.audio?URL.createObjectURL(n.audio):'';
  const P=$('player');P.src=audioURL;P.hidden=!audioURL;P.playbackRate=+$('speed').value;
  $('aAudio').disabled=!n.audio;$('memo').value=n.memo||'';
- ensureMin(n);renderMin();renderSegs();renderSum();renderList();$('main').scrollTop=0;
+ ensureMin(n);renderMin();renderSegs();renderSum();renderList();renderSave();$('main').scrollTop=0;
 }
 const curNote=()=>notes.find(x=>x.id===curId);
 const persist=n=>DB.put(n).catch(()=>toast('저장하지 못했습니다'));
@@ -723,22 +824,42 @@ function toDocx(n){
 }
 const audioExt=m=>/mpeg|mp3/.test(m)?'mp3':/wav/.test(m)?'wav':/mp4|aac|m4a/.test(m)?'mp4':/ogg/.test(m)?'ogg':'webm';
 function base(n){const d=new Date(n.created);return `${dkey(n.created)}_${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}_${(n.title||'녹음').replace(/[\\/:*?"<>|#&'%]+/g,' ').replace(/\s+/g,' ').trim().slice(0,60)}`}
+const saveRes={};
+const KIND={audio:'녹음 파일',md:'MD 회의록',docx:'DOCX 회의록'};
 async function exportNote(n,w,useDir){
- const day=dkey(n.created),b=base(n);let where='';
- if(isIOS&&navigator.canShare){const fs=[];
-  if(w.audio&&n.audio)fs.push(new File([n.audio],`${b}.${audioExt(n.mime||'')}`,{type:n.audio.type||'audio/mp4'}));
-  if(w.md)fs.push(new File([toMd(n)],`${b}.md`,{type:'text/markdown'}));
-  if(w.docx)fs.push(new File([toDocx(n)],`${b}.docx`,{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}));
-  try{if(fs.length&&navigator.canShare({files:fs})){await navigator.share({files:fs});return '파일 앱(공유 시트에서 선택한 위치)'}}catch(e){if(e.name==='AbortError')return ''}
- }
- try{
-  if(w.audio&&n.audio)where=await saveFile(`${b}.${audioExt(n.mime||'')}`,n.audio,day,useDir);
-  if(w.md)where=await saveFile(`${b}.md`,new Blob([toMd(n)],{type:'text/markdown;charset=utf-8'}),day,useDir);
-  if(w.docx)where=await saveFile(`${b}.docx`,toDocx(n),day,useDir);
- }catch(e){toast('파일 저장 중 오류가 났습니다');return ''}
- return where;
-}
-async function exp(w){const n=curNote();if(!n)return;const useDir=dirHandle?await ensurePerm(dirHandle):false;const where=await exportNote(n,w,useDir);if(where)toast('저장 완료 → '+where,3500)}
+ const day=dkey(n.created),b=base(n);const res=saveRes[n.id]||(saveRes[n.id]={at:0,items:{}});res.at=Date.now();
+ const set=(k,o)=>{res.items[k]={...o,at:Date.now()};if(curId===n.id)renderSave()};
+ const mk={audio:()=>{if(!n.audio)throw{user:'이 기록에는 녹음 파일이 없습니다 (텍스트만 복구된 기록).'};if(!n.audio.size)throw{user:'녹음된 소리가 비어 있습니다. 저장 설정에서 녹음 형식을 MP4나 WAV로 바꿔 다시 녹음해 보세요.'};return[`${b}.${audioExt(n.mime||'')}`,n.audio]},
+  md:()=>[`${b}.md`,new Blob([toMd(n)],{type:'text/markdown;charset=utf-8'})],
+  docx:()=>[`${b}.docx`,toDocx(n)]};
+ const kinds=['audio','md','docx'].filter(k=>w[k]);
+ if(isIOS&&navigator.canShare){const fs=[],ok=[];
+  for(const k of kinds){try{const [nm,bl]=mk[k]();fs.push(new File([bl],nm,{type:bl.type||'application/octet-stream'}));ok.push([k,nm])}catch(e){set(k,{how:'fail',err:e.user||e.message||String(e)})}}
+  if(fs.length){try{if(!navigator.canShare({files:fs}))throw new Error('이 기기에서 공유 저장을 지원하지 않습니다');await navigator.share({files:fs});ok.forEach(([k,nm])=>set(k,{how:'share',where:nm}))}
+   catch(e){ok.forEach(([k])=>set(k,e.name==='AbortError'?{how:'cancel'}:{how:'fail',err:e.message}))}}
+  return res}
+ for(const k of kinds){let nm,bl;try{[nm,bl]=mk[k]()}catch(e){set(k,{how:'fail',err:e.user||('파일을 만들지 못했습니다: '+(e.message||e))});continue}
+  set(k,{how:'busy',where:nm});const r=await saveFile(nm,bl,day,useDir);set(k,{...r,fmt:k==='audio'?n.fmtNote:''})}
+ return res}
+function renderSave(){const n=curNote();const box=$('saveBox');const res=n&&saveRes[n.id];
+ if(!res||!Object.keys(res.items).length){box.hidden=true;return}
+ const L={folder:['ok','✓ 지정 폴더에 저장됨'],download:['dl','↓ 다운로드 시작됨'],share:['ok','✓ 공유 시트로 전달됨'],cancel:['warn','저장 취소됨'],fail:['bad','✕ 저장 실패'],busy:['dl','저장 중…']};
+ const rows=['audio','md','docx'].filter(k=>res.items[k]).map(k=>{const it=res.items[k];const [c,t]=L[it.how]||['dl',it.how];
+  let d='';
+  if(it.how==='folder')d=`위치: ${esc(it.where)}`;
+  else if(it.how==='download')d=`브라우저가 다운로드를 시작했습니다. ${/Android|iPhone|iPad/i.test(navigator.userAgent)?'알림창이나 파일 앱의 다운로드 폴더':'다운로드 목록(Ctrl+J) 또는 다운로드 폴더'}에서 <b>${esc(it.where.split('/').pop())}</b>를 확인하세요.`+(it.ferr==='permission'?'<br>지정 폴더에 쓸 권한이 없어 다운로드로 대신 받았습니다. <button class="lnk" data-sv="redir">폴더 다시 지정</button>':it.ferr?`<br>지정 폴더 저장이 실패해(${esc(it.ferr)}) 다운로드로 대신 받았습니다. <button class="lnk" data-sv="redir">폴더 다시 지정</button>`:'');
+  else if(it.how==='share')d='공유 시트에서 고른 위치(파일 앱 등)를 확인하세요.';
+  else if(it.how==='cancel')d='공유 시트를 닫아 저장되지 않았습니다. [다시 받기]를 누르세요.';
+  else if(it.how==='fail')d=esc(it.err||'')+'<br>대체 방법: [다시 받기]를 누르거나, 다른 형식(MD·DOCX)이나 [텍스트 복사]로 내용을 옮기세요.';
+  if(it.fmt)d+=`<br>${esc(it.fmt)}`;
+  return `<div class="svr ${c}"><div class="svk">${KIND[k]}</div><div class="svs"><b>${t}</b><div>${d}</div></div>${it.how==='busy'?'':`<button data-sv="${k}">다시 받기</button>`}</div>`}).join('');
+ box.innerHTML=`<div class="svh"><b>저장 결과</b><span class="hint">${hm(res.at)} · 녹음 데이터는 이 앱에 그대로 남아 있어 언제든 다시 받을 수 있습니다.</span><button class="x" data-sv="close" aria-label="닫기">×</button></div>${n._audioUnsaved?'<div class="svr bad"><div class="svk">주의</div><div class="svs">이 기기의 앱 저장공간에 녹음 파일을 보관하지 못했습니다. 앱을 닫기 전에 녹음 파일 [다시 받기]로 꼭 저장하세요.</div></div>':''}${rows}`;
+ box.hidden=false}
+async function exp(w){const n=curNote();if(!n)return;const useDir=dirHandle?await ensurePerm(dirHandle):false;await exportNote(n,w,useDir);renderSave()}
+$('saveBox').onclick=async e=>{const b=e.target.closest('[data-sv]');if(!b)return;const k=b.dataset.sv;
+ if(k==='close'){$('saveBox').hidden=true;return}
+ if(k==='redir'){if(!canDir){toast('이 기기에서는 폴더 지정을 지원하지 않습니다');return}try{dirHandle=await showDirectoryPicker({mode:'readwrite',id:'recnote'});await DB.set('dir',dirHandle);$('dirName').textContent=dirHandle.name;updSaveSum();toast('저장 위치: '+dirHandle.name+' · [다시 받기]를 누르세요')}catch(err){}return}
+ exp({[k]:true})};
 $('aAll').onclick=()=>exp({audio:true,md:true,docx:true});
 $('aMd').onclick=()=>exp({md:true});$('aDocx').onclick=()=>exp({docx:true});$('aAudio').onclick=()=>exp({audio:true});
 $('aCopy').onclick=async()=>{const n=curNote();try{await navigator.clipboard.writeText(toMd(n));toast('마크다운 텍스트를 복사했습니다')}catch{toast('복사하지 못했습니다')}};
@@ -752,9 +873,16 @@ $('aDel').onclick=async()=>{const n=curNote();if(!n||!confirm(`"${n.title}" 기�
 /* ---------- 앱 설치 (PWA) ---------- */
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 let instEv=null;
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;if(!matchMedia('(display-mode: standalone)').matches)$('btnInstall').hidden=false});
-$('btnInstall').onclick=async()=>{if(!instEv)return;instEv.prompt();const r=await instEv.userChoice.catch(()=>null);instEv=null;$('btnInstall').hidden=true;if(r&&r.outcome==='accepted')toast('설치했습니다. 바탕화면·시작 메뉴의 녹음노트 아이콘으로 여세요',5000)};
-window.addEventListener('appinstalled',()=>{$('btnInstall').hidden=true});
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;if(!matchMedia('(display-mode: standalone)').matches){$('btnInstall').hidden=false;$('btnInstall2').hidden=false}});
+$('btnInstall2').onclick=()=>$('btnInstall').onclick();
+$('btnInstall').onclick=async()=>{if(!instEv)return;instEv.prompt();const r=await instEv.userChoice.catch(()=>null);instEv=null;$('btnInstall').hidden=true;$('btnInstall2').hidden=true;if(r&&r.outcome==='accepted')toast('설치했습니다. 바탕화면·시작 메뉴의 녹음노트 아이콘으로 여세요',5000)};
+window.addEventListener('appinstalled',()=>{$('btnInstall').hidden=true;$('btnInstall2').hidden=true});
+/* 새 버전이 올라오면: 녹음 중이 아닐 때 자동으로 새 화면 적용 (PC 앱·휴대폰 앱 공통) */
+if('serviceWorker' in navigator&&location.protocol==='https:'){const had=!!navigator.serviceWorker.controller;let reloaded=false,pend=false;
+ const apply=()=>{if(reloaded)return;if(state!=='idle'){pend=true;return}reloaded=true;location.reload()};
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)apply()});
+ setInterval(()=>{if(pend&&state==='idle')apply()},3000);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{})})}
 
 /* ---------- 백업 내보내기 · 가져오기 ---------- */
 const blobToData=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(b)});
@@ -768,7 +896,7 @@ $('bExp').onclick=async()=>{
  for(const n of notes){const o={...n};delete o.audio;if(withAudio&&n.audio&&n.audio.size){try{o.audioData=await blobToData(n.audio)}catch{}}out.push(o)}
  const blob=new Blob([JSON.stringify({app:'recnote',version:1,exported:new Date().toISOString(),notes:out})],{type:'application/json'});
  const d=new Date(),name=`녹음노트_백업_${dkey(d.getTime())}_${p2(d.getHours())}${p2(d.getMinutes())}.json`;
- const where=await saveFile(name,blob,dkey(d.getTime()),false);LS.set('lastBackup',Date.now());bkHint();toast('백업 저장 → '+where,4000)};
+ const r=await saveFile(name,blob,dkey(d.getTime()),false);if(r.how==='fail'){toast('백업 파일을 저장하지 못했습니다: '+r.err,5000);return}LS.set('lastBackup',Date.now());bkHint();toast('백업 다운로드를 시작했습니다 → '+r.where,4500)};
 $('bImp').onclick=()=>$('fImp').click();
 $('fImp').onchange=async()=>{const f=$('fImp').files[0];$('fImp').value='';if(!f)return;
  let data;try{data=JSON.parse(await f.text())}catch{toast('백업 파일을 읽지 못했습니다');return}
@@ -792,7 +920,8 @@ document.addEventListener('keydown',e=>{if(!e.altKey)return;const k=e.key.toLowe
  try{notes=await DB.all()||[]}catch{notes=[];warn('브라우저 저장공간을 쓸 수 없어 목록이 유지되지 않습니다(파일 저장은 됩니다).')}
  const d=LS.get('draft',null);
  if(d&&d.segments?.length&&!notes.some(n=>n.id===d.id)){d.title=(d.title||defTitle(d.created))+' (복구됨)';d.audio=null;notes.push(d);try{await DB.put(d)}catch{}LS.del('draft');toast('중단된 녹음의 텍스트를 복구했습니다',4000)}
- renderList();setBtns();updSpk();bkHint();
+ renderList();setBtns();updSpk();bkHint();updSaveSum();updFixSum();micInfo();
+ const hh=()=>document.documentElement.style.setProperty('--hh',document.querySelector('.top').offsetHeight+'px');hh();addEventListener('resize',hh);
  if(innerWidth<=820&&notes.length)document.body.classList.add('show-list');
 })();
 }
