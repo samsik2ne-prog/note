@@ -1,7 +1,7 @@
 {
   "name": "녹음노트",
   "short_name": "녹음노트",
-  "description": "녹음 · 음성기록 · 자동번역 · 회의록",
+  "description": "녹음 · 음성기록 · 회의록 (기기 내 처리)",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
