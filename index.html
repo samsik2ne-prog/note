@@ -128,7 +128,7 @@ details.save summary{cursor:pointer;font-weight:700;padding:6px 0}
    <label>번역 언어<select id="tgt">
     <option value="en">영어</option><option value="ko">한국어</option><option value="ja">일본어</option><option value="zh-CN">중국어(간체)</option><option value="es">스페인어</option><option value="fr">프랑스어</option><option value="de">독일어</option><option value="vi">베트남어</option><option value="none">번역 안 함</option>
    </select></label>
-   <label>제목<input type="text" id="title0" placeholder="비우면 날짜·시간으로 저장"></label>
+   <label>회의명<input type="text" id="title0" placeholder="비우면 날짜·시간으로 저장"></label>
   </div>
   <details class="save" open>
    <summary>저장 설정</summary>
@@ -148,7 +148,7 @@ details.save summary{cursor:pointer;font-weight:700;padding:6px 0}
    </div>
    <p class="hint">녹음을 종료하면 위에서 고른 파일이 바로 저장됩니다. 파일명: <code>2026-12-09_150412_제목.mp3 / .md / .docx</code></p>
   </details>
-  <p class="hint">단축키 — Alt+R 시작/종료 · Alt+P 일시정지 · Alt+B 북마크. 녹음 중에는 화면 꺼짐을 막습니다.</p>
+  <p class="hint">북마크를 누르면 회의록의 안건이 그 지점에서 나뉩니다. 단축키 — Alt+R 시작/종료 · Alt+P 일시정지 · Alt+B 북마크. 녹음 중에는 화면 꺼짐을 막습니다.</p>
   <div id="warn" class="warn" hidden></div>
  </div>
  <div class="card live">
@@ -184,6 +184,29 @@ details.save summary{cursor:pointer;font-weight:700;padding:6px 0}
 .sumli li{display:grid;grid-template-columns:70px minmax(0,1fr);gap:8px;padding:6px 0;border-bottom:1px dashed var(--line)}
 h4{margin:14px 0 4px;font-size:15px}
 #memo{min-height:260px;resize:vertical;line-height:1.7}
+.mdoc{max-width:860px;margin:0 auto;color:#16201c;background:#fff;border:1px solid var(--line);border-radius:8px;padding:clamp(14px,3vw,36px)}
+@media (prefers-color-scheme:dark){.mdoc{filter:none}}
+.mdoc input,.mdoc textarea{border:0;background:transparent;padding:4px 6px;min-height:0;font-size:15px;border-radius:4px;color:#16201c;width:100%}
+.mdoc input:hover,.mdoc textarea:hover{background:#f3f8f5}.mdoc input:focus,.mdoc textarea:focus{background:#fffbe6;outline:2px solid #1F6B4E;outline-offset:0}
+.mdoc textarea{resize:none;overflow:hidden;line-height:1.75;display:block}
+.mtitle{display:flex;align-items:baseline;gap:6px;border-bottom:3px solid #1F6B4E;padding-bottom:6px;margin:0 0 16px}
+.mtitle input{font-size:clamp(20px,3vw,26px);font-weight:800;color:#1F6B4E;padding:2px 4px;width:auto;flex:0 1 auto;field-sizing:content;min-width:3em;max-width:80%}
+.mtitle span{font-size:clamp(20px,3vw,26px);font-weight:800;color:#1F6B4E;white-space:nowrap}
+.mbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#E8F3EC;border-left:6px solid #1F6B4E;border-bottom:1.5px solid #1F6B4E;color:#1F6B4E;font-weight:800;padding:7px 12px;margin:20px 0 8px}
+.mbar b{margin-right:auto}.mbar button{min-height:32px;padding:4px 10px;font-size:13px;color:#1F6B4E;border-color:#9AA6A0;background:#fff}
+.mtab{width:100%;border-collapse:collapse;table-layout:fixed;font-size:15px}
+.mtab th{background:#1F6B4E;color:#fff;font-weight:700;padding:6px;border:1px solid #1F6B4E}
+.mtab td{border:1px solid #9AA6A0;padding:2px 4px;vertical-align:middle}
+.mtab td.lab{background:#E8F3EC;font-weight:700;text-align:center;width:24%}
+.mtab td.no{text-align:center;width:9%}.mtab .x{border:0;background:none;color:#9AA6A0;min-height:0;padding:0 4px}
+.mbox{border:1px solid #9AA6A0;padding:8px 10px}
+.agh{display:flex;align-items:center;gap:4px;font-weight:800;color:#1A1A1A;margin-top:6px}.agh span{white-space:nowrap}.agh input{font-weight:800}
+.agh .x{border:0;background:none;color:#9AA6A0;min-height:0}
+.mbig{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:0 4px}
+.mfoot{display:flex;justify-content:space-between;gap:8px;color:#555;font-size:13px;font-weight:700;border-top:1px solid var(--line);margin-top:24px;padding-top:6px}
+.mfoot input{font-size:13px;font-weight:700;color:#555}
+@media (max-width:600px){.mtab td.lab{width:32%}.mtab{font-size:14px}}
+
 </style>
 <section id="noteView" hidden>
  <div class="card nhead">
@@ -203,9 +226,10 @@ h4{margin:14px 0 4px;font-size:15px}
  </div>
  <div class="card">
   <div class="tabs" role="tablist">
-   <button data-tab="tx" class="on">음성기록</button><button data-tab="sum">요약 · 키워드</button><button data-tab="memo">메모</button>
+   <button data-tab="min" class="on">회의록</button><button data-tab="tx">음성기록</button><button data-tab="sum">요약 · 키워드</button><button data-tab="memo">메모</button>
   </div>
-  <div id="tab-tx"><label class="chk"><input type="checkbox" id="showTr" checked>번역 함께 보기</label><p class="hint" style="margin-top:0">시간을 누르면 그 부분부터 재생 · 문장을 눌러 바로 수정 · ★ 하이라이트</p><div id="segs"></div></div>
+  <div id="tab-min"><p class="hint" style="margin-top:0">양식 칸을 눌러 바로 고치세요. 자동 저장되고, MD·DOCX가 이 회의록 양식으로 나갑니다. 논의 내용은 녹음 중 누른 <b>북마크를 기준으로 안건을 나눠</b> 주요 문장을 뽑은 초안입니다.</p><div id="mdoc" class="mdoc"></div></div>
+  <div id="tab-tx" hidden><label class="chk"><input type="checkbox" id="showTr" checked>번역 함께 보기</label><p class="hint" style="margin-top:0">시간을 누르면 그 부분부터 재생 · 문장을 눌러 바로 수정 · ★ 하이라이트</p><div id="segs"></div></div>
   <div id="tab-sum" hidden></div>
   <div id="tab-memo" hidden><textarea id="memo" placeholder="회의 메모, 할 일 등을 적어두세요. 내보내기 파일에 함께 들어갑니다."></textarea></div>
  </div>
@@ -358,7 +382,7 @@ async function stopInner(){
  step='번역';$('status').textContent='번역 마무리 중…';
  await Promise.race([Promise.all(pendingTr),sleep(15000)]);
  if(cur.target!=='none'){const miss=cur.segments.filter(s=>!s.tr);for(let i=0;i<miss.length;i++){$('status').textContent=`번역 중 ${i+1}/${miss.length}`;miss[i].tr=await translate(miss[i].text,cur.lang,cur.target)}}
- const n=cur;cur=null;
+ const n=cur;cur=null;ensureMin(n);
  step='기기에 보관';try{if(n.audio&&n.audio.size)await DB.putAudio(n.id,n.audio)}catch(e){warn('녹음 파일을 기기 목록에 보관하지 못했습니다('+(e&&e.name)+'). 아래 [녹음 파일] 버튼으로 바로 저장하세요.')}
  try{await DB.put(n)}catch(e){warn('기록을 기기 목록에 보관하지 못했습니다('+(e&&e.name)+').')}
  notes.unshift(n);LS.del('draft');
@@ -463,7 +487,7 @@ function openNote(id){
  if(audioURL)URL.revokeObjectURL(audioURL);audioURL=n.audio?URL.createObjectURL(n.audio):'';
  const P=$('player');P.src=audioURL;P.hidden=!audioURL;P.playbackRate=+$('speed').value;
  $('aAudio').disabled=!n.audio;$('memo').value=n.memo||'';
- renderSegs();renderSum();renderList();$('main').scrollTop=0;
+ ensureMin(n);renderMin();renderSegs();renderSum();renderList();$('main').scrollTop=0;
 }
 const curNote=()=>notes.find(x=>x.id===curId);
 const persist=n=>DB.put(n).catch(()=>toast('저장하지 못했습니다'));
@@ -478,9 +502,9 @@ $('segs').onclick=e=>{const n=curNote();const seg=e.target.closest('.seg');if(!n
 $('segs').addEventListener('focusout',e=>{const f=e.target.dataset?.f;if(!f)return;const n=curNote();const s=n.segments[+e.target.closest('.seg').dataset.i];const v=e.target.innerText.trim();if(s[f]!==v){s[f]=v;persist(n);renderSum()}});
 $('player').ontimeupdate=()=>{const n=curNote();if(!n)return;const t=$('player').currentTime;let k=-1;n.segments.forEach((s,i)=>{if(s.t<=t+0.3)k=i});document.querySelectorAll('.seg.now').forEach(x=>x.classList.remove('now'));const el=document.querySelector(`.seg[data-i="${k}"]`);if(el)el.classList.add('now')};
 $('speed').onchange=()=>{$('player').playbackRate=+$('speed').value};
-$('nTitle').onchange=()=>{const n=curNote();n.title=$('nTitle').value.trim()||defTitle(n.created);persist(n);renderList()};
+$('nTitle').onchange=()=>{const n=curNote();n.title=$('nTitle').value.trim()||defTitle(n.created);persist(n);renderList();renderMin()};
 let memoT;$('memo').oninput=()=>{clearTimeout(memoT);memoT=setTimeout(()=>{const n=curNote();if(n){n.memo=$('memo').value;persist(n)}},400)};
-document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));['tx','sum','memo'].forEach(k=>$('tab-'+k).hidden=k!==b.dataset.tab)};
+document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));['min','tx','sum','memo'].forEach(k=>$('tab-'+k).hidden=k!==b.dataset.tab)};
 
 /* ---------- 간이 요약 ---------- */
 const STOP=new Set('그리고 그래서 그런데 하지만 그러나 이제 그냥 진짜 정말 이거 그거 저거 이것 그것 저것 여기 거기 저기 우리 저희 제가 내가 너무 아주 좀 조금 많이 지금 오늘 그럼 그러면 이렇게 그렇게 저렇게 있는 있습니다 있어요 합니다 해요 했습니다 하는 하고 하면 해서 되는 됩니다 것 거 수 때 등 및 또 더 다 안 잘 네 예 아 어 음 the a an and or but to of in on for is are was were be it this that with as at by from we you i they he she so do not have has'.split(' '));
@@ -505,14 +529,89 @@ $('tab-sum').onclick=e=>{const b=e.target.closest('.ts');if(!b)return;const P=$(
 
 /* ---------- export: MD ---------- */
 const LN=(sel,v)=>$(sel).querySelector(`[value="${v}"]`)?.textContent||v;
+/* ---------- 회의록 (AGR-PM-COM-02 양식) ---------- */
+const MIN_DEF={biz:'농업교육포털 고도화 및 클라우드 전환 사업',client:'농림수산식품교육문화정보원',vendor:'(주)유비온',writer:'김진영',place:'',ubion:'',epis:''};
+const minDef=()=>({...MIN_DEF,...LS.get('minDef',{})});
+function autoWhen(n){const d=new Date(n.created),e=new Date(n.created+(n.duration||0)*1000);return `${d.getFullYear()}. ${d.getMonth()+1}. ${d.getDate()}.(${WK[d.getDay()]}) ${hm(n.created)} ~ ${p2(e.getHours())}:${p2(e.getMinutes())}`}
+function draftAgenda(n){
+ const bms=[...(n.bookmarks||[])].sort((a,b)=>a-b).filter(t=>t>1);
+ const starts=[0,...bms];
+ const out=starts.map((st,i)=>{const en=i+1<starts.length?starts[i+1]:Infinity;const segs=n.segments.filter(s=>s.t>=st&&s.t<en);if(!segs.length)return null;
+  const {kws,sum}=analyze({...n,segments:segs});
+  let picks=segs;
+  if(segs.length>8){const sc=new Set([...segs.filter(s=>s.star),...sum]);const fr=Object.fromEntries(kws);
+   const score=s=>(s.star?100:0)+s.text.split(/\s+/).reduce((a,w)=>a+(fr[w.toLowerCase()]||0),0);
+   [...segs].sort((x,y)=>score(y)-score(x)).forEach(s=>{if(sc.size<8)sc.add(s)});picks=[...sc].sort((x,y)=>x.t-y.t)}
+  const all=segs.map(s=>s.text).join(' ');
+  const orig=w=>{const m=all.match(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i'));return m?m[0]:w};
+  const kw=kws.slice(0,2).map(k=>orig(k[0])).join('·');
+  return{title:kw?kw+' 관련':'',body:picks.map(s=>'• '+s.text).join('\n')}}).filter(Boolean);
+ return out.length?out:[{title:'',body:'• '}];
+}
+function ensureMin(n){
+ if(n.minutes)return n.minutes;
+ const d=minDef();
+ n.minutes={biz:d.biz,when:autoWhen(n),place:d.place,client:d.client,vendor:d.vendor,ubion:d.ubion,epis:d.epis,topics:'',writer:d.writer,
+  agenda:draftAgenda(n),decisions:'• ',actions:[{a:'',w:'',d:''},{a:'',w:'',d:''},{a:'',w:'',d:''}],next:'',attach:'',note:''};
+ return n.minutes;
+}
+const minTopics=m=>m.topics.trim()||m.agenda.map(a=>a.title.trim()).filter(Boolean).join(', ');
+const lines=t=>String(t||'').split('\n').map(x=>x.replace(/\s+$/,'')).filter(x=>x.replace(/^[•\-\s]+/,'').trim());
+const isSub=l=>/^\s*-/.test(l);
+const clean=l=>l.replace(/^\s*[•\-]\s*/,'').trim();
+function renderMin(){
+ const n=curNote();if(!n)return;const m=ensureMin(n);
+ const IN=(k,v,ph='')=>`<input type="text" data-m="${k}" value="${esc(v)}" placeholder="${esc(ph)}">`;
+ const TA=(attr,v,ph='')=>`<textarea ${attr} rows="1" placeholder="${esc(ph)}">${esc(v)}</textarea>`;
+ const rows=[['회의명','name',n.title],['일시','when',m.when],['장소','place',m.place],['발주기관','client',m.client],['수행기관','vendor',m.vendor],['유비온 참석자','ubion',m.ubion],['농정원 참석자','epis',m.epis],['주요 안건','topics',m.topics],['작성자','writer',m.writer]];
+ $('mdoc').innerHTML=`
+ <div class="mtitle">${IN('name',n.title,'회의명')}<span>회의록</span></div>
+ <div class="mbar"><b>1. 회의 개요</b></div>
+ <table class="mtab"><tr><th style="width:24%">구분</th><th>내용</th></tr>${rows.map(([l,k,v])=>`<tr><td class="lab">${l}</td><td>${k==='topics'?IN(k,v,minTopics(m)||'비우면 안건 제목으로 자동 작성'):IN(k,v)}</td></tr>`).join('')}</table>
+ <div class="mbar"><b>2. 논의 내용</b><button data-act="addAg">+ 안건</button><button data-act="regen">자동 초안 다시 만들기</button></div>
+ <div class="mbox">${m.agenda.map((a,i)=>`<div class="agh"><span>■ 안건 ${i+1}.</span><input type="text" data-ag="${i}" data-f="title" value="${esc(a.title)}" placeholder="안건 제목"><button class="x" data-act="delAg" data-i="${i}" aria-label="안건 삭제">×</button></div>${TA(`data-ag="${i}" data-f="body"`,a.body,'• 논의 내용 (세부는 - 로 시작)')}`).join('')}</div>
+ <div class="mbar"><b>3. 결정 사항</b></div>
+ <div class="mbox">${TA('data-m="decisions"',m.decisions,'• 결정된 내용')}</div>
+ <div class="mbar"><b>4. 후속 조치사항</b><button data-act="addRow">+ 행 추가</button></div>
+ <table class="mtab"><tr><th style="width:9%">No.</th><th>조치사항</th><th style="width:20%">담당</th><th style="width:20%">일정</th></tr>${m.actions.map((r,i)=>`<tr><td class="no">${i+1}</td><td><input type="text" data-row="${i}" data-c="a" value="${esc(r.a)}"></td><td><input type="text" data-row="${i}" data-c="w" value="${esc(r.w)}"></td><td><div class="mbig"><input type="text" data-row="${i}" data-c="d" value="${esc(r.d)}"><button class="x" data-act="delRow" data-i="${i}" aria-label="행 삭제">×</button></div></td></tr>`).join('')}</table>
+ <div class="mbar"><b>5. 비고</b></div>
+ <div class="mbox"><div class="mbig"><span>• 다음 회의 일정:</span>${IN('next',m.next)}<span>• 첨부 자료:</span>${IN('attach',m.attach)}<span>※</span>${IN('note',m.note)}</div></div>
+ <div class="mfoot">${IN('biz',m.biz,'사업명')}<span style="white-space:nowrap">| 회의록 · 쪽번호는 DOCX에 표시</span></div>`;
+ document.querySelectorAll('#mdoc textarea').forEach(fit);
+}
+function fit(t){t.style.height='auto';t.style.height=(t.scrollHeight+2)+'px'}
+let minT;
+$('mdoc').addEventListener('input',e=>{const n=curNote();if(!n)return;const m=ensureMin(n);const t=e.target;
+ if(t.tagName==='TEXTAREA')fit(t);
+ if(t.dataset.m){const k=t.dataset.m;if(k==='name'){n.title=t.value;$('nTitle').value=t.value;document.querySelectorAll('#mdoc [data-m="name"]').forEach(x=>{if(x!==t)x.value=t.value})}else m[k]=t.value;
+  if(k in MIN_DEF&&k!=='name'){const d=LS.get('minDef',{});d[k]=t.value;LS.set('minDef',d)}}
+ else if(t.dataset.ag!=null)m.agenda[+t.dataset.ag][t.dataset.f]=t.value;
+ else if(t.dataset.row!=null)m.actions[+t.dataset.row][t.dataset.c]=t.value;
+ clearTimeout(minT);minT=setTimeout(()=>{persist(n);if(t.dataset.m==='name')renderList()},400)});
+$('mdoc').addEventListener('keydown',e=>{const t=e.target;if(t.tagName!=='TEXTAREA'||e.key!=='Enter'||e.isComposing)return;
+ const v=t.value,pos=t.selectionStart,ls=v.lastIndexOf('\n',pos-1)+1,cur=v.slice(ls,pos);const pre=(cur.match(/^\s*[•\-]\s*/)||[''])[0];if(!pre)return;
+ e.preventDefault();if(cur.trim()===pre.trim()){t.value=v.slice(0,ls)+v.slice(pos);t.selectionStart=t.selectionEnd=ls}else{t.value=v.slice(0,pos)+'\n'+pre+v.slice(t.selectionEnd);t.selectionStart=t.selectionEnd=pos+1+pre.length}
+ t.dispatchEvent(new Event('input',{bubbles:true}))});
+$('mdoc').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const n=curNote();const m=ensureMin(n);const a=b.dataset.act;
+ if(a==='addAg')m.agenda.push({title:'',body:'• '});
+ else if(a==='delAg'){if(m.agenda.length>1&&!confirm('이 안건을 삭제할까요?'))return;m.agenda.splice(+b.dataset.i,1);if(!m.agenda.length)m.agenda.push({title:'',body:'• '})}
+ else if(a==='regen'){if(!confirm('논의 내용을 녹음 기록으로 다시 만듭니다. 직접 고친 논의 내용은 사라집니다. 계속할까요?'))return;m.agenda=draftAgenda(n)}
+ else if(a==='addRow')m.actions.push({a:'',w:'',d:''});
+ else if(a==='delRow'){m.actions.splice(+b.dataset.i,1)}
+ persist(n);renderMin()});
+const mdCell=v=>String(v||'').replace(/\|/g,'\\|').replace(/\n/g,' ');
 function toMd(n){
- const {kws,sum}=analyze(n);const o=[];
- o.push('# '+n.title,'',`- 일시: ${dlabel(dkey(n.created))} ${hm(n.created)}`,`- 길이: ${fmt(n.duration)}`,`- 인식 언어: ${LN('lang',n.lang)} / 번역: ${LN('tgt',n.target)}`,'');
- if(kws.length)o.push('## 핵심 키워드','',kws.map(([w])=>'`'+w+'`').join(' '),'');
- if(sum.length)o.push('## 요약 (주요 문장 발췌)','',...sum.map(s=>`- [${fmtS(s.t)}] ${s.text}`),'');
- if(n.bookmarks.length)o.push('## 북마크','',...n.bookmarks.map(t=>`- ${fmtS(t)}`),'');
- if(n.memo)o.push('## 메모','',n.memo,'');
- o.push('## 음성기록','');
+ const m=ensureMin(n);const o=[];
+ o.push(`> ${m.biz}  |  회의록`,'',`# ${n.title} 회의록`,'','## 1. 회의 개요','','| 구분 | 내용 |','| :---: | --- |');
+ [['회의명',n.title],['일시',m.when],['장소',m.place],['발주기관',m.client],['수행기관',m.vendor],['유비온 참석자',m.ubion],['농정원 참석자',m.epis],['주요 안건',minTopics(m)],['작성자',m.writer]].forEach(([k,v])=>o.push(`| **${k}** | ${mdCell(v)} |`));
+ o.push('','## 2. 논의 내용','');
+ m.agenda.forEach((a,i)=>{o.push(`**■ 안건 ${i+1}. ${a.title.trim()}**`,'');lines(a.body).forEach(l=>o.push(isSub(l)?`    - ${clean(l)}`:`- ${clean(l)}`));o.push('')});
+ o.push('## 3. 결정 사항','');const dec=lines(m.decisions);o.push(...(dec.length?dec.map(l=>`- ${clean(l)}`):['- ']),'');
+ o.push('## 4. 후속 조치사항','','| No. | 조치사항 | 담당 | 일정 |','| :---: | --- | :---: | :---: |');
+ m.actions.forEach((r,i)=>o.push(`| ${i+1} | ${mdCell(r.a)} | ${mdCell(r.w)} | ${mdCell(r.d)} |`));
+ o.push('','## 5. 비고','',`- 다음 회의 일정: ${m.next}`,`- 첨부 자료: ${m.attach}`,`- ※ ${m.note}`,'');
+ o.push('---','','## [부록] 음성기록 (원문 · 번역)','',`- 녹음 길이: ${fmt(n.duration)} · 인식 언어: ${LN('lang',n.lang)} → 번역: ${LN('tgt',n.target)}`,'');
+ if(n.memo)o.push('**메모**','',n.memo,'');
  n.segments.forEach(s=>{o.push(`**[${fmtS(s.t)}]**${s.star?' ★':''} ${s.text}`);if(s.tr)o.push('> '+s.tr);o.push('')});
  return o.join('\n');
 }
@@ -528,26 +627,49 @@ function zip(files,type){const enc=new TextEncoder();const parts=[],cd=[];let of
  const cs=cd.reduce((a,b)=>a+b.length,0);const end=new DataView(new ArrayBuffer(22));end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,cs,true);end.setUint32(16,off,true);
  return new Blob([...parts,...cd,new Uint8Array(end.buffer)],{type})}
 const xe=s=>String(s??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function R(t,o={}){return `<w:r><w:rPr><w:rFonts w:ascii="Malgun Gothic" w:hAnsi="Malgun Gothic" w:eastAsia="맑은 고딕" w:cs="Malgun Gothic"/>${o.b?'<w:b/>':''}${o.i?'<w:i/>':''}${o.color?`<w:color w:val="${o.color}"/>`:''}${o.hl?'<w:highlight w:val="yellow"/>':''}<w:sz w:val="${o.sz||21}"/><w:szCs w:val="${o.sz||21}"/></w:rPr><w:t xml:space="preserve">${xe(t)}</w:t></w:r>`}
+function R(t,o={}){return `<w:r><w:rPr><w:rFonts w:ascii="Malgun Gothic" w:hAnsi="Malgun Gothic" w:eastAsia="맑은 고딕" w:cs="Malgun Gothic"/>${o.b?'<w:b/>':''}${o.i?'<w:i/>':''}${o.color?`<w:color w:val="${o.color}"/>`:''}<w:sz w:val="${o.sz||21}"/><w:szCs w:val="${o.sz||21}"/>${o.hl?'<w:highlight w:val="yellow"/>':''}</w:rPr><w:t xml:space="preserve">${xe(t)}</w:t></w:r>`}
 function P(runs,o={}){return `<w:p><w:pPr><w:spacing w:before="${o.before||0}" w:after="${o.after??100}" w:line="300" w:lineRule="auto"/>${o.ind?`<w:ind w:left="${o.ind}"/>`:''}${o.border?'<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="4" w:color="1F6F5C"/></w:pBdr>':''}</w:pPr>${runs.join('')}</w:p>`}
+const G='1F6B4E',GL='E8F3EC',GB='9AA6A0',CW=9638;
+function TC(inner,{w,fill,bd,valign='center'}={}){return `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${bd||''}${fill?`<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>`:''}<w:vAlign w:val="${valign}"/></w:tcPr>${inner||P([R('')],{after:0})}</w:tc>`}
+const BD=(c,sz=6,sides=['top','left','bottom','right'])=>`<w:tcBorders>${['top','left','bottom','right'].map(s=>sides.includes(s)?`<w:${s} w:val="single" w:sz="${sz}" w:space="0" w:color="${c}"/>`:`<w:${s} w:val="nil"/>`).join('')}</w:tcBorders>`;
+function TBL(widths,rows,hdr){return `<w:tbl><w:tblPr><w:tblW w:w="${widths.reduce((a,b)=>a+b,0)}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="70" w:type="dxa"/><w:left w:w="120" w:type="dxa"/><w:bottom w:w="70" w:type="dxa"/><w:right w:w="120" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map(w=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${rows.map((r,i)=>`<w:tr>${i===0&&hdr?'<w:trPr><w:tblHeader/></w:trPr>':''}${r}</w:tr>`).join('')}</w:tbl>`}
+const PC=(runs,o={})=>P(runs,{after:0,...o}).replace('</w:pPr>',`${o.jc?`<w:jc w:val="${o.jc}"/>`:''}</w:pPr>`);
+const SP=(after=60)=>P([R('',{sz:8})],{after});
 function toDocx(n){
- const {kws,sum}=analyze(n);const b=[];const H=t=>b.push(P([R(t,{b:1,sz:26,color:'1F6F5C'})],{before:240,after:120,border:1}));
- b.push(P([R(n.title,{b:1,sz:36})],{after:160}));
- b.push(P([R('일시  ',{b:1,color:'5D6A64'}),R(`${dlabel(dkey(n.created))} ${hm(n.created)}`)],{after:40}));
- b.push(P([R('길이  ',{b:1,color:'5D6A64'}),R(fmt(n.duration))],{after:40}));
- b.push(P([R('언어  ',{b:1,color:'5D6A64'}),R(`${LN('lang',n.lang)} → ${LN('tgt',n.target)}`)],{after:120}));
- if(kws.length){H('핵심 키워드');b.push(P([R(kws.map(([w])=>w).join(' · '))]))}
- if(sum.length){H('요약 (주요 문장 발췌)');sum.forEach(s=>b.push(P([R(`[${fmtS(s.t)}]  `,{b:1,color:'1F6F5C'}),R(s.text)])))}
- if(n.bookmarks.length){H('북마크');b.push(P([R(n.bookmarks.map(fmtS).join(', '))]))}
- if(n.memo){H('메모');n.memo.split('\n').forEach(l=>b.push(P([R(l)],{after:40})))}
- H('음성기록');
- n.segments.forEach(s=>{b.push(P([R(`[${fmtS(s.t)}]  `,{b:1,color:'1F6F5C'}),R(s.text,{hl:s.star})],{after:s.tr?20:120}));if(s.tr)b.push(P([R(s.tr,{i:1,color:'5D6A64',sz:20})],{ind:720,after:120}))});
+ const m=ensureMin(n);const b=[];
+ const bar=t=>{b.push(SP(160));b.push(TBL([CW],[TC(PC([R(t,{b:1,sz:22,color:G})]),{w:CW,fill:GL,bd:`<w:tcBorders><w:top w:val="nil"/><w:left w:val="single" w:sz="24" w:space="0" w:color="${G}"/><w:bottom w:val="single" w:sz="8" w:space="0" w:color="${G}"/><w:right w:val="nil"/></w:tcBorders>`})]));b.push(SP(80))};
+ const box=ps=>b.push(TBL([CW],[TC(ps.join('')||PC([R('')]),{w:CW,bd:BD(GB),valign:'top'})]));
+ const bul=(t,sub)=>P([R((sub?'- ':'• ')+t,{sz:20})],{after:40,ind:sub?600:200});
+ b.push(P([R(n.title+' 회의록',{b:1,sz:44,color:G})],{after:240}).replace('<w:pPr>',`<w:pPr><w:pBdr><w:bottom w:val="single" w:sz="18" w:space="6" w:color="${G}"/></w:pBdr>`));
+ bar('1. 회의 개요');
+ const ov=[['회의명',n.title],['일시',m.when],['장소',m.place],['발주기관',m.client],['수행기관',m.vendor],['유비온 참석자',m.ubion],['농정원 참석자',m.epis],['주요 안건',minTopics(m)],['작성자',m.writer]];
+ const W1=[2300,CW-2300];
+ b.push(TBL(W1,[TC(PC([R('구분',{b:1,color:'FFFFFF',sz:20})],{jc:'center'}),{w:W1[0],fill:G,bd:BD(G)})+TC(PC([R('내용',{b:1,color:'FFFFFF',sz:20})],{jc:'center'}),{w:W1[1],fill:G,bd:BD(G)}),
+  ...ov.map(([k,v])=>TC(PC([R(k,{b:1,sz:19})],{jc:'center'}),{w:W1[0],fill:GL,bd:BD(GB)})+TC(PC([R(v||'',{sz:19})]),{w:W1[1],bd:BD(GB)}))],1));
+ bar('2. 논의 내용');
+ const ag=[];m.agenda.forEach((a,i)=>{ag.push(P([R(`■ 안건 ${i+1}. ${a.title.trim()}`,{b:1,sz:21,color:'1A1A1A'})],{before:i?160:40,after:60}));lines(a.body).forEach(l=>ag.push(bul(clean(l),isSub(l))))});
+ box(ag);
+ bar('3. 결정 사항');const dec=lines(m.decisions);box((dec.length?dec:['•']).map(l=>bul(clean(l))));
+ bar('4. 후속 조치사항');
+ const W4=[900,CW-900-1900-1900,1900,1900];const hd=(t,w)=>TC(PC([R(t,{b:1,color:'FFFFFF',sz:20})],{jc:'center'}),{w,fill:G,bd:BD(G)});
+ b.push(TBL(W4,[hd('No.',W4[0])+hd('조치사항',W4[1])+hd('담당',W4[2])+hd('일정',W4[3]),
+  ...m.actions.map((r,i)=>TC(PC([R(String(i+1),{sz:19})],{jc:'center'}),{w:W4[0],bd:BD(GB)})+TC(PC([R(r.a,{sz:19})]),{w:W4[1],bd:BD(GB)})+TC(PC([R(r.w,{sz:19})],{jc:'center'}),{w:W4[2],bd:BD(GB)})+TC(PC([R(r.d,{sz:19})],{jc:'center'}),{w:W4[3],bd:BD(GB)}))],1));
+ bar('5. 비고');
+ box([bul('다음 회의 일정: '+m.next),bul('첨부 자료: '+m.attach),P([R('※ '+m.note,{sz:20})],{after:40,ind:200})]);
+ b.push(P([R('',{sz:8})],{after:0}).replace('<w:pPr>','<w:pPr><w:pageBreakBefore/>'));
+ bar('[부록] 음성기록 (원문 · 번역)');
+ b.push(P([R(`녹음 길이 ${fmt(n.duration)} · 인식 언어 ${LN('lang',n.lang)} → 번역 ${LN('tgt',n.target)}`,{color:'5D6A64',sz:18})],{after:120}));
+ if(n.memo){b.push(P([R('메모',{b:1,sz:20})],{after:40}));n.memo.split('\n').forEach(l=>b.push(P([R(l,{sz:20})],{after:20})));b.push(SP(120))}
+ n.segments.forEach(s=>{b.push(P([R(`[${fmtS(s.t)}]  `,{b:1,color:G,sz:19}),R(s.text,{hl:s.star,sz:19})],{after:s.tr?20:100}));if(s.tr)b.push(P([R(s.tr,{i:1,color:'5D6A64',sz:18})],{ind:720,after:100}))});
  if(!n.segments.length)b.push(P([R('(인식된 음성이 없습니다)',{color:'5D6A64'})]));
- const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${b.join('')}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1260" w:bottom="1440" w:left="1260" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+ const NS='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+ const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${b.join('')}<w:sectPr><w:footerReference w:type="default" r:id="rIdF1"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1300" w:right="1134" w:bottom="1300" w:left="1134" w:header="700" w:footer="600" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+ const ftr=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ${NS}><w:p><w:pPr><w:pBdr><w:top w:val="single" w:sz="4" w:space="4" w:color="${GB}"/></w:pBdr><w:tabs><w:tab w:val="right" w:pos="${CW}"/></w:tabs><w:spacing w:after="0"/></w:pPr>${R(m.biz+'  |  회의록',{b:1,color:'555555',sz:18})}<w:r><w:tab/></w:r>${R('- ',{color:'555555',sz:18})}<w:fldSimple w:instr=" PAGE ">${R('1',{color:'555555',sz:18})}</w:fldSimple>${R(' -',{color:'555555',sz:18})}</w:p></w:ftr>`;
  return zip([
-  {name:'[Content_Types].xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'},
+  {name:'[Content_Types].xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>'},
   {name:'_rels/.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
-  {name:'word/document.xml',data:doc}],'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  {name:'word/_rels/document.xml.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdF1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>'},
+  {name:'word/document.xml',data:doc},{name:'word/footer1.xml',data:ftr}],'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
 }
 const audioExt=m=>/mpeg|mp3/.test(m)?'mp3':/wav/.test(m)?'wav':/mp4|aac|m4a/.test(m)?'mp4':/ogg/.test(m)?'ogg':'webm';
 function base(n){const d=new Date(n.created);return `${dkey(n.created)}_${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}_${(n.title||'녹음').replace(/[\\/:*?"<>|#&'%]+/g,' ').replace(/\s+/g,' ').trim().slice(0,60)}`}
