@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>녹음노트</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f6f5c">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="녹음노트">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
 :root{--bg:#f4f5f2;--card:#fff;--ink:#16201c;--sub:#5d6a64;--line:#e1e4de;--acc:#1f6f5c;--acc2:#e6f2ee;--rec:#e5484d;--star:#f5b000;--hi:#fff6d6}
@@ -41,6 +46,7 @@ main{overflow:auto;padding:18px clamp(12px,3vw,32px) 60px}
  <button id="btnList" class="only-m" aria-label="녹음 목록">목록</button>
  <div class="brand">녹음노트<small>음성기록 · 자동번역</small></div>
  <span id="recPill" class="pill" hidden title="녹음 화면으로">● REC 00:00:00</span>
+ <button id="btnInstall" hidden title="이 PC에 앱으로 설치">앱 설치</button>
  <button id="btnNew" class="primary">+ 새 녹음</button>
 </header>
 
@@ -53,6 +59,7 @@ main{overflow:auto;padding:18px clamp(12px,3vw,32px) 60px}
 .item span{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
 .item p{margin:2px 0 0;font-size:13px;color:var(--sub);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .empty{color:var(--sub);font-size:14px;padding:24px 8px;text-align:center}
+.bk{display:flex;gap:6px;margin-top:14px;border-top:1px solid var(--line);padding-top:12px}.bk button{flex:1;font-size:14px}
 .ltools{display:flex;gap:8px;margin-bottom:6px}.ltools input{flex:1}
 .selbar{position:sticky;top:-12px;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;background:var(--card);border:1px solid var(--acc);border-radius:12px;padding:8px 10px;margin:4px 0 8px}
 .selbar .chk{margin:0;font-weight:700}.selbar span{font-size:14px;color:var(--sub);margin-right:auto}
@@ -72,6 +79,8 @@ main{overflow:auto;padding:18px clamp(12px,3vw,32px) 60px}
   <button id="bSelDel" class="del" disabled>삭제</button><button id="bSelCancel">취소</button>
  </div>
  <div id="list"></div>
+ <div class="bk"><button id="bExp">백업 내보내기</button><button id="bImp">백업 가져오기</button><input type="file" id="fImp" accept=".json,application/json" hidden></div>
+ <p class="hint" style="margin:6px 2px">녹음 목록은 이 기기·브라우저에만 저장됩니다. 다른 기기로 옮길 때 백업을 쓰세요.</p>
 </aside>
 
 <main id="main">
@@ -694,6 +703,37 @@ $('aMd').onclick=()=>exp({md:true});$('aDocx').onclick=()=>exp({docx:true});$('a
 $('aCopy').onclick=async()=>{const n=curNote();try{await navigator.clipboard.writeText(toMd(n));toast('마크다운 텍스트를 복사했습니다')}catch{toast('복사하지 못했습니다')}};
 $('aTr').onclick=async()=>{const n=curNote();if(!n)return;const t=$('tgt').value;if(t==='none'){toast('녹음 화면에서 번역 언어를 먼저 골라 주세요');return}n.target=t;$('aTr').disabled=true;for(let i=0;i<n.segments.length;i++){toast(`번역 중 ${i+1}/${n.segments.length}`,1500);n.segments[i].tr=await translate(n.segments[i].text,n.lang,t)}$('aTr').disabled=false;await persist(n);openNote(n.id);toast('번역 완료 → '+LN('tgt',t))};
 $('aDel').onclick=async()=>{const n=curNote();if(!n||!confirm(`"${n.title}" 기록을 삭제할까요?\n(이미 저장된 파일은 지워지지 않습니다)`))return;await DB.del(n.id).catch(()=>{});notes=notes.filter(x=>x.id!==n.id);showRec();toast('삭제했습니다')};
+
+
+/* ---------- 앱 설치 (PWA) ---------- */
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+let instEv=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;if(!matchMedia('(display-mode: standalone)').matches)$('btnInstall').hidden=false});
+$('btnInstall').onclick=async()=>{if(!instEv)return;instEv.prompt();const r=await instEv.userChoice.catch(()=>null);instEv=null;$('btnInstall').hidden=true;if(r&&r.outcome==='accepted')toast('설치했습니다. 바탕화면·시작 메뉴의 녹음노트 아이콘으로 여세요',5000)};
+window.addEventListener('appinstalled',()=>{$('btnInstall').hidden=true});
+
+/* ---------- 백업 내보내기 · 가져오기 ---------- */
+const blobToData=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(b)});
+$('bExp').onclick=async()=>{
+ if(!notes.length){toast('내보낼 기록이 없습니다');return}
+ const withAudio=confirm(`기록 ${notes.length}개를 백업합니다.\n녹음 파일도 함께 넣을까요?\n\n[확인] 녹음 파일 포함 (파일이 커짐)\n[취소] 글자 기록만`);
+ toast('백업 파일을 만드는 중…',8000);
+ const out=[];
+ for(const n of notes){const o={...n};delete o.audio;if(withAudio&&n.audio&&n.audio.size){try{o.audioData=await blobToData(n.audio)}catch{}}out.push(o)}
+ const blob=new Blob([JSON.stringify({app:'recnote',version:1,exported:new Date().toISOString(),notes:out})],{type:'application/json'});
+ const d=new Date(),name=`녹음노트_백업_${dkey(d.getTime())}_${p2(d.getHours())}${p2(d.getMinutes())}.json`;
+ const where=await saveFile(name,blob,dkey(d.getTime()),false);toast('백업 저장 → '+where,4000)};
+$('bImp').onclick=()=>$('fImp').click();
+$('fImp').onchange=async()=>{const f=$('fImp').files[0];$('fImp').value='';if(!f)return;
+ let data;try{data=JSON.parse(await f.text())}catch{toast('백업 파일을 읽지 못했습니다');return}
+ if(!data||data.app!=='recnote'||!Array.isArray(data.notes)){toast('녹음노트 백업 파일이 아닙니다');return}
+ let add=0,skip=0;
+ for(const o of data.notes){if(!o||!o.id||!Array.isArray(o.segments)){skip++;continue}if(notes.some(n=>n.id===o.id)){skip++;continue}
+  const n={...o};delete n.audioData;n.audio=null;
+  if(o.audioData){try{n.audio=await (await fetch(o.audioData)).blob();if(n.mime&&n.audio.type!==n.mime)n.audio=new Blob([n.audio],{type:n.mime})}catch{n.audio=null}}
+  try{if(n.audio)await DB.putAudio(n.id,n.audio);await DB.put(n)}catch{}
+  notes.push(n);add++}
+ renderList();toast(`${add}개 가져옴${skip?` · ${skip}개는 이미 있거나 건너뜀`:''}`,4500)};
 
 /* ---------- buttons & keys ---------- */
 $('bStart').onclick=startRec;$('bPause').onclick=pauseRec;$('bMark').onclick=mark;$('bStop').onclick=stopRec;
