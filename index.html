@@ -502,7 +502,7 @@ $('spkMode').addEventListener('change',()=>{LS.set('spkMode',$('spkMode').value)
 $('srMode').addEventListener('change',()=>{if($('srMode').value==='cloud'&&!confirm('Google 서버 음성인식을 쓰면 회의 음성이 외부로 전송됩니다. 그래도 바꿀까요?'))$('srMode').value='local';LS.set('srMode',$('srMode').value);privMsg();hideAsk()});
 if(LS.get('srMode',null)==null)$('srMode').value='local';
 privMsg();checkLocal();
-const DICT_DEF='유비원 → 유비온\n유리온 → 유비온\n유희열 → 유비온\n# 무술 → 무들   (일반 단어일 수 있어 꺼 둠. 쓰려면 맨 앞 # 지우기)\n# 잡아 → 자바';
+const DICT_DEF='# 예시) 잘못 들린 말 → 바른 말   (맨 앞 # 지우면 적용)\n# 회사명 오타 → 회사명\n# 무술 → 무들   (일반 단어일 수 있어 꺼 둠. 쓰려면 맨 앞 # 지우기)\n# 잡아 → 자바';
 $('dictTxt').value=LS.get('dict',DICT_DEF);$('kwxTxt').value=LS.get('kwx','');$('spkTxt').value=LS.get('spk','');
 $('dictTxt').oninput=()=>{LS.set('dict',$('dictTxt').value);updFixSum()};
 $('kwxTxt').oninput=()=>{LS.set('kwx',$('kwxTxt').value);if(curId)renderSum()};
@@ -871,8 +871,8 @@ $('tab-sum').onclick=e=>{const x=e.target.closest('[data-kwx]');if(x){const v=$(
 
 /* ---------- export: MD ---------- */
 const LN=(sel,v)=>$(sel).querySelector(`[value="${v}"]`)?.textContent||v;
-/* ---------- 회의록 (AGR-PM-COM-02 양식) ---------- */
-const MIN_DEF={biz:'농업교육포털 고도화 및 클라우드 전환 사업',client:'농림수산식품교육문화정보원',vendor:'(주)유비온',writer:'김진영',place:'',ubion:'',epis:''};
+/* ---------- 회의록 양식 ---------- */
+const MIN_DEF={biz:'',client:'',vendor:'',writer:'김진영',place:'',ubion:'',epis:''};
 const minDef=()=>({...MIN_DEF,...LS.get('minDef',{})});
 function autoWhen(n){const d=new Date(n.created),e=new Date(n.created+(n.duration||0)*1000);return `${d.getFullYear()}. ${d.getMonth()+1}. ${d.getDate()}.(${WK[d.getDay()]}) ${hm(n.created)} ~ ${p2(e.getHours())}:${p2(e.getMinutes())}`}
 function draftAgenda(n){
@@ -914,7 +914,7 @@ function renderMin(){
  const n=curNote();if(!n)return;const m=ensureMin(n);
  const IN=(k,v,ph='')=>`<input type="text" data-m="${k}" value="${esc(v)}" placeholder="${esc(ph)}">`;
  const TA=(attr,v,ph='')=>`<textarea ${attr} rows="1" placeholder="${esc(ph)}">${esc(v)}</textarea>`;
- const rows=[['회의명','name',n.title],['일시','when',m.when],['장소','place',m.place],['발주기관','client',m.client],['수행기관','vendor',m.vendor],['유비온 참석자','ubion',m.ubion],['농정원 참석자','epis',m.epis],['주요 안건','topics',m.topics],['작성자','writer',m.writer]];
+ const rows=[['회의명','name',n.title],['일시','when',m.when],['장소','place',m.place],['발주기관','client',m.client],['수행기관','vendor',m.vendor],['수행기관 참석자','ubion',m.ubion],['발주기관 참석자','epis',m.epis],['주요 안건','topics',m.topics],['작성자','writer',m.writer]];
  $('mdoc').innerHTML=`
  <div class="mtitle">${IN('name',n.title,'회의명')}<span>회의록</span></div>
  <div class="mbar"><b>1. 회의 개요</b></div>
@@ -954,7 +954,7 @@ const mdCell=v=>String(v||'').replace(/\|/g,'\\|').replace(/\n/g,' ');
 function toMd(n){
  const m=ensureMin(n);const o=[];
  o.push(`> ${m.biz}  |  회의록`,'',`# ${n.title} 회의록`,'','## 1. 회의 개요','','| 구분 | 내용 |','| :---: | --- |');
- [['회의명',n.title],['일시',m.when],['장소',m.place],['발주기관',m.client],['수행기관',m.vendor],['유비온 참석자',m.ubion],['농정원 참석자',m.epis],['주요 안건',minTopics(m)],['작성자',m.writer]].forEach(([k,v])=>o.push(`| **${k}** | ${mdCell(v)} |`));
+ [['회의명',n.title],['일시',m.when],['장소',m.place],['발주기관',m.client],['수행기관',m.vendor],['수행기관 참석자',m.ubion],['발주기관 참석자',m.epis],['주요 안건',minTopics(m)],['작성자',m.writer]].forEach(([k,v])=>o.push(`| **${k}** | ${mdCell(v)} |`));
  o.push('','## 2. 논의 내용','');
  m.agenda.forEach((a,i)=>{o.push(`**■ 안건 ${i+1}. ${a.title.trim()}**`,'');lines(a.body).forEach(l=>o.push(isSub(l)?`    - ${clean(l)}`:`- ${clean(l)}`));o.push('')});
  o.push('## 3. 결정 사항','');const dec=lines(m.decisions);o.push(...(dec.length?dec.map(l=>`- ${clean(l)}`):['- ']),'');
@@ -995,7 +995,7 @@ function toDocx(n){
  const bul=(t,sub)=>P([R((sub?'- ':'• ')+t,{sz:20})],{after:40,ind:sub?600:200});
  b.push(P([R(n.title+' 회의록',{b:1,sz:44,color:G})],{after:240}).replace('<w:pPr>',`<w:pPr><w:pBdr><w:bottom w:val="single" w:sz="18" w:space="6" w:color="${G}"/></w:pBdr>`));
  bar('1. 회의 개요');
- const ov=[['회의명',n.title],['일시',m.when],['장소',m.place],['발주기관',m.client],['수행기관',m.vendor],['유비온 참석자',m.ubion],['농정원 참석자',m.epis],['주요 안건',minTopics(m)],['작성자',m.writer]];
+ const ov=[['회의명',n.title],['일시',m.when],['장소',m.place],['발주기관',m.client],['수행기관',m.vendor],['수행기관 참석자',m.ubion],['발주기관 참석자',m.epis],['주요 안건',minTopics(m)],['작성자',m.writer]];
  const W1=[2300,CW-2300];
  b.push(TBL(W1,[TC(PC([R('구분',{b:1,color:'FFFFFF',sz:20})],{jc:'center'}),{w:W1[0],fill:G,bd:BD(G)})+TC(PC([R('내용',{b:1,color:'FFFFFF',sz:20})],{jc:'center'}),{w:W1[1],fill:G,bd:BD(G)}),
   ...ov.map(([k,v])=>TC(PC([R(k,{b:1,sz:19})],{jc:'center'}),{w:W1[0],fill:GL,bd:BD(GB)})+TC(PC([R(v||'',{sz:19})]),{w:W1[1],bd:BD(GB)}))],1));
